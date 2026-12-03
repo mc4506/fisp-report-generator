@@ -1,0 +1,2235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4f0">
+  <title>FISP Report Builder</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1d2927;
+      --muted: #64716e;
+      --line: #dce2dd;
+      --paper: #fff;
+      --canvas: #f5f4f0;
+      --green: #245c4b;
+      --green-dark: #174536;
+      --green-light: #e6f0e9;
+      --amber: #9a5c14;
+      --shadow: 0 16px 48px rgb(25 42 36 / 8%);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+
+    .topbar {
+      background: #193a31;
+      color: #fff;
+      padding: 18px max(24px, calc((100vw - 1380px) / 2));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border: 1px solid rgb(255 255 255 / 35%);
+      border-radius: 12px;
+      color: #d5e8d9;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .04em;
+    }
+    .brand-title { font-size: 15px; font-weight: 750; letter-spacing: .01em; }
+    .brand-subtitle { margin-top: 2px; color: #c1d3cb; font-size: 12px; }
+    .top-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 9px; }
+
+    .button {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 9px 13px;
+      background: #fff;
+      color: var(--ink);
+      font-weight: 650;
+      font-size: 13px;
+      transition: background .15s, border-color .15s, transform .15s;
+    }
+    .button:hover { border-color: #9aada2; background: #f7faf7; }
+    .button:active { transform: translateY(1px); }
+    .button:disabled { cursor: not-allowed; opacity: .55; }
+    .button.primary { background: #d7e9d9; border-color: #d7e9d9; color: #173d30; }
+    .button.primary:hover { background: #e4f0e5; }
+    .button.dark { background: var(--green); color: #fff; border-color: var(--green); }
+    .button.dark:hover { background: var(--green-dark); }
+    .button.ghost { background: transparent; color: #e6efeb; border-color: rgb(255 255 255 / 25%); }
+    .button.ghost:hover { background: rgb(255 255 255 / 9%); }
+    .button:focus-visible, .step-button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 3px solid #d5a74e;
+      outline-offset: 2px;
+    }
+
+    main { max-width: 1380px; margin: 0 auto; padding: 36px 24px 64px; }
+    .intro { margin-bottom: 27px; }
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--green);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .13em;
+      font-weight: 800;
+    }
+    h1 { margin: 0; font-size: clamp(26px, 3vw, 36px); letter-spacing: -.035em; }
+    .intro-copy { color: var(--muted); line-height: 1.6; max-width: 760px; margin: 9px 0 0; font-size: 14px; }
+
+    .notice {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 20px 0 0;
+      padding: 12px 14px;
+      border: 1px solid #ead8b4;
+      border-radius: 10px;
+      background: #fff9ec;
+      color: #69430f;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .notice strong { white-space: nowrap; }
+
+    .workspace { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 22px; align-items: start; }
+    .sidebar, .editor {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      box-shadow: var(--shadow);
+    }
+    .sidebar { overflow: hidden; position: sticky; top: 18px; }
+    .progress-block { padding: 19px 18px 17px; border-bottom: 1px solid var(--line); }
+    .progress-heading { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+    .progress-heading strong { font-size: 13px; }
+    .progress-count { color: var(--muted); font-size: 11px; }
+    .progress-track { height: 6px; margin-top: 12px; background: #e9eeea; border-radius: 99px; overflow: hidden; }
+    .progress-value { height: 100%; width: 0; background: var(--green); transition: width .2s ease; }
+    .save-status { min-height: 16px; margin: 9px 0 0; color: var(--muted); font-size: 11px; }
+    .draft-file-actions { display: flex; gap: 7px; margin-top: 11px; }
+    .draft-file-actions .button { flex: 1; padding: 8px 9px; font-size: 11px; }
+
+    .step-list { padding: 8px; max-height: min(66vh, 690px); overflow-y: auto; }
+    .step-button {
+      width: 100%;
+      display: flex;
+      gap: 11px;
+      align-items: center;
+      text-align: left;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 10px;
+      color: #46534f;
+      background: transparent;
+      font-size: 12px;
+    }
+    .step-button:hover { background: #f4f7f4; }
+    .step-button.active { color: var(--green-dark); background: var(--green-light); font-weight: 700; }
+    .step-button.complete .step-number { color: #fff; background: var(--green); border-color: var(--green); }
+    .step-number {
+      width: 23px;
+      height: 23px;
+      flex: 0 0 23px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #d8dfda;
+      border-radius: 50%;
+      color: #75817c;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .step-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sidebar-footer { padding: 13px 17px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.5; }
+
+    .editor { min-height: 610px; }
+    .editor-header { padding: 27px 32px 22px; border-bottom: 1px solid var(--line); }
+    .section-kicker { color: var(--green); font-size: 11px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
+    .editor-header h2 { margin: 7px 0 0; font-size: clamp(21px, 2.4vw, 29px); letter-spacing: -.025em; }
+    .section-description { color: var(--muted); font-size: 13px; line-height: 1.6; margin: 8px 0 0; max-width: 760px; }
+    .fields { padding: 25px 32px 30px; }
+    .field { margin-bottom: 21px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label { display: block; margin-bottom: 7px; color: #293632; font-size: 13px; font-weight: 700; }
+    .field-label { margin-bottom: 7px; color: #293632; font-size: 13px; font-weight: 700; }
+    .field-hint { color: var(--muted); font-size: 11px; line-height: 1.5; margin: -2px 0 8px; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #d6ded8;
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 13px;
+    }
+    .attachment-checklist { display: grid; gap: 8px; }
+    .attachment-checklist-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: #46534f;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .attachment-checklist-toggle {
+      width: 16px !important;
+      height: 16px;
+      flex: 0 0 16px;
+      margin: 2px 0 0;
+      padding: 0 !important;
+      accent-color: var(--green);
+    }
+    .field input, .field select { min-height: 42px; }
+    .field textarea { min-height: 112px; resize: vertical; line-height: 1.55; }
+    .field input::placeholder, .field textarea::placeholder { color: #a0aaa4; }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: #7e9f8c; outline: 3px solid #dfece2; }
+    .field .auto-id { background: #f3f6f3; color: var(--green-dark); font-weight: 700; }
+    .repeatable-list { display: grid; gap: 12px; }
+    .repeatable-empty { margin: 0; padding: 15px; border: 1px dashed #cbd6ce; border-radius: 9px; color: var(--muted); font-size: 12px; }
+    .repeatable-item { padding: 15px; border: 1px solid var(--line); border-radius: 11px; background: #fbfcfb; }
+    .repeatable-item-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .repeatable-item-title { margin: 0; font-size: 13px; font-weight: 750; }
+    .repeatable-item-header .button { padding: 6px 9px; color: #8d3c31; border-color: #ead8d4; font-size: 11px; }
+    .repeatable-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .repeatable-grid .field { margin: 0; }
+    .repeatable-grid .field-wide { grid-column: 1 / -1; }
+    .repeatable-add { margin-top: 12px; }
+    .photo-upload-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 12px; }
+    .photo-upload-status { min-height: 18px; margin: 7px 0 12px; color: var(--muted); font-size: 11px; }
+    .photo-upload-status.error { color: #9a3e28; }
+    .photo-list { display: grid; gap: 14px; }
+    .photo-card { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 16px; padding: 14px; border: 1px solid var(--line); border-radius: 11px; background: #fbfcfb; }
+    .photo-preview { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 7px; background: #e9eeea; }
+    .photo-file-name { margin: 0 0 12px; overflow-wrap: anywhere; color: var(--muted); font-size: 11px; }
+    .photo-card-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
+    .photo-card-fields .field { margin: 0; }
+    .photo-card-fields .field-wide { grid-column: 1 / -1; }
+    .photo-card-fields textarea { min-height: 82px; }
+    .photo-links { grid-column: 1 / -1; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+    .photo-links legend { padding: 0 5px; color: #293632; font-size: 12px; font-weight: 700; }
+    .photo-link-options { display: grid; gap: 7px; }
+    .photo-link-option { display: flex; align-items: flex-start; gap: 8px; color: #46534f; font-size: 11px; line-height: 1.45; }
+    .photo-link-option input { width: 15px; height: 15px; margin: 0; flex: 0 0 auto; accent-color: var(--green); }
+    .photo-delete { justify-self: start; color: #8d3c31; border-color: #ead8d4; }
+    .print-report { display: none; }
+
+    .completion-toggle {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 25px 32px 0;
+      padding: 13px 14px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #f8faf8;
+      color: #34423d;
+      font-size: 12px;
+      font-weight: 650;
+    }
+    .completion-toggle input { width: 16px; height: 16px; accent-color: var(--green); }
+    .editor-footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      border-top: 1px solid var(--line);
+      padding: 17px 32px;
+    }
+    .footer-right { display: flex; gap: 9px; }
+
+    .preview { display: none; }
+    .preview.visible { display: block; }
+    .preview-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 21px 26px; border-bottom: 1px solid var(--line); }
+    .preview-header h2 { margin: 0; font-size: 18px; }
+    .preview pre {
+      margin: 0;
+      padding: 26px;
+      max-height: 70vh;
+      overflow: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: #293632;
+      font: 12px/1.7 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .empty-preview { color: var(--muted); font-family: inherit !important; }
+    .preview-alert { margin: 16px 26px 0; color: var(--muted); font-size: 12px; }
+    .mobile-step-select { display: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+    @media (max-width: 800px) {
+      .topbar { padding: 14px 18px; flex-wrap: wrap; }
+      .workspace { grid-template-columns: 1fr; }
+      .sidebar { position: static; }
+      .step-list { display: none; }
+      .sidebar-footer { display: none; }
+      .progress-block { padding: 14px 16px; }
+      .draft-file-actions .button { font-size: 12px; }
+      .mobile-step-select { display: block; margin-top: 13px; }
+      .mobile-step-select select { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px; background: #fff; }
+      .editor { min-height: 0; }
+      .editor-header, .fields { padding-left: 21px; padding-right: 21px; }
+      .completion-toggle { margin-left: 21px; margin-right: 21px; }
+      .editor-footer { padding-left: 21px; padding-right: 21px; }
+      main { padding: 26px 16px 40px; }
+    }
+    @media (max-width: 520px) {
+      .brand-subtitle { display: none; }
+      .topbar { align-items: flex-start; }
+      .top-actions { flex-direction: column; }
+      .top-actions .button { padding: 7px 9px; font-size: 11px; }
+      .notice { display: block; }
+      .notice strong { display: block; margin-bottom: 3px; }
+      .editor-footer { padding-top: 13px; padding-bottom: 13px; }
+      .editor-footer .button { padding: 8px 10px; font-size: 12px; }
+      .repeatable-grid { grid-template-columns: 1fr; }
+      .repeatable-grid .field-wide { grid-column: auto; }
+      .photo-card { grid-template-columns: 1fr; }
+      .photo-card-fields { grid-template-columns: 1fr; }
+      .photo-card-fields .field-wide, .photo-links { grid-column: auto; }
+    }
+    @media print {
+      @page {
+        size: letter;
+        margin: 0.65in;
+        @bottom-center {
+          content: "Page " counter(page);
+          color: #64716e;
+          font: 9pt Arial, sans-serif;
+        }
+      }
+      body { min-height: 0; background: #fff; color: #111; }
+      body > *:not(#print-report) { display: none !important; }
+      #print-report { display: block !important; width: 100%; color: #111; font: 10.5pt/1.45 Arial, sans-serif; }
+      #print-report h1 { margin: 0 0 5px; font-size: 18pt; }
+      #print-report .print-subtitle { margin: 0 0 22px; color: #444; font-size: 9pt; }
+      #print-report h2 { margin: 22px 0 9px; padding-bottom: 4px; border-bottom: 1px solid #999; font-size: 14pt; break-after: avoid; }
+      #print-report h3 { margin: 13px 0 5px; font-size: 10.5pt; break-after: avoid; }
+      #print-report p { margin: 3px 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+      #print-report ul, #print-report ol { margin: 5px 0 12px; padding-left: 20px; }
+      #print-report li { margin: 0 0 7px; break-inside: avoid; }
+      #print-report figure { margin: 12px 0 18px; break-inside: avoid; page-break-inside: avoid; }
+      #print-report figure img { display: block; max-width: 100%; max-height: 6.5in; margin: 0 auto; object-fit: contain; }
+      #print-report figcaption { margin-top: 5px; font-size: 9pt; white-space: pre-wrap; overflow-wrap: anywhere; }
+      #print-report .print-photo-missing { padding: 12px; border: 1px solid #999; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">FISP</div>
+      <div>
+        <div class="brand-title">FISP Report Builder</div>
+        <div class="brand-subtitle">A guided workspace for your façade report</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="button ghost" id="preview-button" type="button">Preview report</button>
+      <button class="button primary" id="download-button" type="button">Download Markdown</button>
+      <button class="button primary" id="word-button" type="button">Download Word document</button>
+      <button class="button primary" id="print-button" type="button">Print / Save PDF</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="intro">
+      <p class="eyebrow">Guided report workflow</p>
+      <h1>Build your façade report, one section at a time.</h1>
+      <p class="intro-copy">Answer the prompts in the order of the supplied template. Your work is saved in this browser as you go; save a draft file to continue in a later session.</p>
+      <div class="notice" role="note">
+        <strong>Preparation aid only</strong>
+        <span>This workflow does not determine legal or technical compliance. Verify all facts, dates, classifications, filing requirements, and final report language with the responsible QEWI and applicable authorities. Do not enter sensitive personal information unless necessary.</span>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <aside class="sidebar" aria-label="Report sections">
+        <div class="progress-block">
+          <div class="progress-heading">
+            <strong>Section progress</strong>
+            <span class="progress-count" id="progress-count">0 of 18 complete</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-label="Completed sections" aria-valuemin="0" aria-valuemax="18" aria-valuenow="0">
+            <div class="progress-value" id="progress-value"></div>
+          </div>
+          <p class="save-status" id="save-status" aria-live="polite">Draft is saved on this device.</p>
+          <div class="draft-file-actions">
+            <button class="button" id="export-draft-button" type="button">Save draft file</button>
+            <button class="button" id="import-draft-button" type="button">Load draft file</button>
+            <input id="draft-file-input" class="sr-only" type="file" accept=".json,application/json" aria-label="Choose a saved FISP draft file">
+          </div>
+          <label class="mobile-step-select">
+            <span class="sr-only">Choose a report section</span>
+            <select id="mobile-section-select"></select>
+          </label>
+        </div>
+        <nav class="step-list" id="step-list"></nav>
+        <div class="sidebar-footer">Save a draft file to continue in a later session. Draft files include attached photos.</div>
+      </aside>
+
+      <section class="editor" id="editor" aria-live="polite">
+        <div id="form-view">
+          <div class="editor-header">
+            <div class="section-kicker" id="section-kicker"></div>
+            <h2 id="section-title"></h2>
+            <p class="section-description" id="section-description"></p>
+          </div>
+          <form id="section-form">
+            <div class="fields" id="fields"></div>
+            <label class="completion-toggle">
+              <input id="section-complete" type="checkbox">
+              <span>Mark this section as complete</span>
+            </label>
+            <div class="editor-footer">
+              <button class="button" id="previous-button" type="button">← Previous</button>
+              <div class="footer-right">
+                <button class="button" id="clear-draft-button" type="button">Clear draft</button>
+                <button class="button dark" id="next-button" type="button">Next section →</button>
+              </div>
+            </div>
+          </form>
+        </div>
+        <section class="preview" id="preview" aria-label="Report preview">
+          <div class="preview-header">
+            <h2>Report preview</h2>
+            <button class="button" id="back-to-form-button" type="button">Back to form</button>
+          </div>
+          <p class="preview-alert">Only sections with entered content appear in this preview. Review the report carefully before using or filing it.</p>
+          <pre id="preview-content"></pre>
+        </section>
+      </section>
+    </div>
+  </main>
+  <article class="print-report" id="print-report" aria-hidden="true"></article>
+
+  <script>
+    const STORAGE_KEY = "fisp-report-builder-draft-v1";
+    const DRAFT_FILE_FORMAT = "fisp-report-builder-draft";
+    const DRAFT_FILE_VERSION = 1;
+
+    const sections = [
+      {
+        id: "identification",
+        label: "Report Identification",
+        title: "Report Identification",
+        description: "Start with the filing details and examination dates. Use the actual report cycle and filing window for this building.",
+        fields: [
+          { id: "reportType", label: "Report type", type: "select", options: ["", "Initial", "Subsequent", "Amended"] },
+          { id: "controlNumber", label: "Department Control Number", hint: "Enter the number assigned by the Department, if available." },
+          { id: "filingCycle", label: "Report filing cycle", hint: "For example, the cycle number applicable to this filing." },
+          { id: "filingWindow", label: "Applicable filing window", hint: "Include the block-ending digit or applicable filing group if relevant." },
+          { id: "examinationStart", label: "Critical examination start date", type: "date" },
+          { id: "examinationComplete", label: "Critical examination completion / final inspection date", type: "date" },
+          { id: "filingDate", label: "Report filing date", type: "date" }
+        ]
+      },
+      {
+        id: "executive",
+        label: "Executive Overview",
+        title: "Executive Overview",
+        description: "Summarize the findings, examination scope, status, and recommendations for a reader who may only read this page.",
+        fields: [
+          { id: "summary", label: "Summary of findings and recommendations", hint: "State the examination period, significant findings and classifications, and any immediate public-protection measures.", rows: 5 },
+          { id: "scope", label: "Scope of inspection", hint: "Summarize records reviewed, elevations and appurtenances examined, close-up methods, probes, and final inspection.", rows: 5 },
+          { id: "conclusions", label: "Conclusions and recommendations", hint: "Summarize the building status, repair priorities, deadlines, and any required protection measures.", rows: 5 },
+          { id: "buildingStatus", label: "Building status determination", type: "select", options: ["", "SAFE", "SWARMP", "UNSAFE"] }
+        ]
+      },
+      {
+        id: "A", label: "A. Building Identification", title: "Building Identification",
+        description: "Identify the specific building covered by this report. A separate report may be required for each building control number.",
+        fields: [
+          { id: "address", label: "Address" },
+          { id: "akaAddresses", label: "A.K.A. addresses", hint: "List all known alternate addresses, or state none." },
+          { id: "blockLot", label: "Block and lot number" },
+          { id: "bin", label: "Building Identification Number (BIN)" },
+          { id: "landmark", label: "Landmark status", hint: "Include any applicable LPC permit considerations." },
+          { id: "crossStreet", label: "Location from nearest cross street", hint: "Describe the building's location in relation to the nearest cross street." }
+        ]
+      },
+      {
+        id: "B", label: "B. Owner Information", title: "Owner Information",
+        description: "Record the owner and the requested contact information.",
+        fields: [
+          { id: "owner", label: "Owner (entity or individual)" },
+          { id: "ownerAddress", label: "Owner mailing address" },
+          { id: "ownerTelephone", label: "Owner telephone" },
+          { id: "ownerPrincipal", label: "Position / Title" }
+        ]
+      },
+      {
+        id: "C", label: "C. Building Description", title: "Building Description",
+        description: "Describe the building and the exterior wall assembly, including materials and relevant construction details.",
+        fields: [
+          { id: "buildingDescription", label: "Building description", hint: "Include stories, approximate height, dimensions, year built, occupancy/use, and certificate of occupancy information if available.", rows: 5 },
+          { id: "wallConstruction", label: "Exterior wall construction and materials", hint: "Describe wall type, backup, ties or attachments, cavity/insulation where known, and materials such as masonry, terra cotta, stone, metal, or concrete.", rows: 6 }
+        ]
+      },
+      {
+        id: "D", label: "D. Changes Since Previous Report", title: "Distress, Settlements, Repairs, or Revisions Since Previous Report",
+        description: "Describe changes since the prior report, including progression, completed work, permits, and revisions to the exterior enclosure.",
+        fields: [
+          { id: "changesSincePrior", label: "Changes since previous report", hint: "Include distress or settlement observed, prior conditions that changed, repairs and sign-off information, and enclosure revisions. State when there is no prior report.", rows: 8 }
+        ]
+      },
+      {
+        id: "E", label: "E. Inspection Procedures", title: "Inspection Procedures",
+        description: "Explain how the inspection program was selected and carried out for this building.",
+        fields: [
+          { id: "inspectionProcedures", label: "Inspection procedures", hint: "Address records reviewed; building-specific factors; close-up access and intervals; supplemental methods; sounding or probes; and final walk-around. Identify any limitations.", rows: 10 }
+        ]
+      },
+      {
+        id: "F", label: "F. Examination Information", title: "Examination Information",
+        description: "Document examination coverage, personnel involved, and examination dates.",
+        fields: [
+          { id: "extentLocations", label: "F.1 Extent and location of physical examinations", hint: "For each elevation, provide public-right-of-way length, required and completed close-ups, setbacks/returns, and probe identifiers/results where applicable.", rows: 7 },
+          {
+            id: "personnel", label: "F.2 Personnel involved", type: "repeatable", itemLabel: "Person", addLabel: "Add person",
+            emptyText: "No personnel added yet.",
+            hint: "Add each person separately and enter their role, name, address, telephone, and license or registration number.",
+            itemFields: [
+              { id: "role", label: "Role" },
+              { id: "name", label: "Name" },
+              { id: "address", label: "Address", wide: true },
+              { id: "telephone", label: "Telephone" },
+              { id: "licenseRegistration", label: "License / registration number" }
+            ]
+          },
+          {
+            id: "examinationDates", label: "F.4 Examination dates", type: "repeatable", itemLabel: "Examination date", addLabel: "Add date",
+            emptyText: "No examination dates added yet.",
+            hint: "Add each examination or inspection date separately. Include a short activity description so each date is clear.",
+            itemFields: [
+              { id: "activity", label: "Examination / inspection activity" },
+              { id: "date", label: "Date", type: "date" }
+            ]
+          }
+        ]
+      },
+      {
+        id: "G", label: "G. Conditions Observed", title: "Conditions Observed — Description, Classification, and Mapping",
+        description: "Describe and classify significant conditions and connect each one to the façade mapping and locator drawings.",
+        fields: [
+          {
+            id: "conditions", label: "Conditions observed", type: "repeatable", itemLabel: "Condition", idLabel: "Condition ID",
+            classificationBased: true,
+            addLabel: "Add condition",
+            hint: "Add each condition separately. IDs use S-01 for SAFE, W-01 for SWARMP, and U-01 for UNSAFE; numbers are shared across Section G and may change if classifications or entries change.",
+            itemFields: [
+              { id: "location", label: "Location" },
+              { id: "description", label: "Description and extent", rows: 3, wide: true },
+              { id: "mapReference", label: "Map reference" }
+            ]
+          },
+          {
+            id: "appurtenances", label: "Exterior appurtenances", type: "repeatable", itemLabel: "Appurtenance", idLabel: "Appurtenance ID",
+            classificationBased: true,
+            addLabel: "Add appurtenance",
+            hint: "Add each exterior appurtenance separately. IDs use S-01 for SAFE, W-01 for SWARMP, and U-01 for UNSAFE, sharing each sequence with conditions.",
+            itemFields: [
+              { id: "name", label: "Appurtenance" },
+              { id: "location", label: "Location" },
+              { id: "condition", label: "Condition", rows: 3, wide: true }
+            ]
+          },
+          { id: "guardsRailings", label: "Guards and railings verification", hint: "Describe inspection of guards, railings, balconies, terraces, and whether components were positively secured.", rows: 4 }
+        ]
+      },
+      {
+        id: "H", label: "H. Analysis of Causes", title: "Analysis of Causes",
+        description: "Describe the cause of each SWARMP or UNSAFE condition listed in Section G.",
+        fields: [
+          { id: "conditionCauses", label: "Causes by condition ID", type: "condition-causes", hint: "Enter a cause description for each SWARMP or UNSAFE condition. Conditions are drawn directly from Section G." },
+          { id: "additionalAnalysis", label: "Additional analysis notes", hint: "Optional: use for general observations that do not apply to one specific Section G condition.", rows: 5 }
+        ]
+      },
+      {
+        id: "I", label: "I. Maintenance Status and Plan", title: "Maintenance Status Report and Maintenance Plan",
+        description: "Summarize maintenance and repair work completed to date and the building's ongoing façade maintenance program.",
+        fields: [
+          { id: "workToDate", label: "Work performed to date of submission", hint: "Include dates, locations, permits, and sign-offs where applicable.", rows: 5 },
+          { id: "maintenancePlan", label: "Maintenance plan implemented for building façades", hint: "Describe routine inspections, cleaning, monitoring, and escalation/notification procedures.", rows: 6 }
+        ]
+      },
+      {
+        id: "J", label: "J. Previous Cycle Comparison", title: "Comparison with Previous Report Filing Cycle",
+        description: "Account for previous conditions and façade-related work, permits, jobs, violations, and sign-offs.",
+        fields: [
+          { id: "priorConditions", label: "Comparison of prior conditions", hint: "For each prior condition, give location, prior and current status, and permit/job/sign-off details. Explain when no prior report exists.", rows: 7 },
+          { id: "permitsJobs", label: "Work permit numbers, job numbers, status, and sign-off dates", rows: 5 },
+          { id: "violations", label: "ECB façade violations", hint: "List relevant violations and current status, or state none are known.", rows: 4 }
+        ]
+      },
+      {
+        id: "K", label: "K. Recommendations", title: "Recommendations for Repairs or Maintenance",
+        description: "Set out specific work and completion timeframes separately for SWARMP and unsafe conditions.",
+        fields: [
+          { id: "swarmpRepairs", label: "K.1 SWARMP conditions", hint: "For each condition, identify recommended work and the required completion date. Confirm timeframes against current filing requirements.", rows: 6 },
+          { id: "unsafeRepairs", label: "K.2 Unsafe conditions", hint: "For each unsafe condition, identify immediate public-protection measures, recommended corrective work, and completion timeframe.", rows: 6 }
+        ]
+      },
+      {
+        id: "L", label: "L. Work Permits Required", title: "Work Permits Required",
+        description: "List permits required for the recommended work, along with status and any explanation where a permit is not required.",
+        fields: [
+          { id: "workPermits", label: "Work permits required", hint: "For each work item, state permit type and status, number, and relevant dates. State why no permit is required if applicable.", rows: 7 }
+        ]
+      },
+      {
+        id: "M", label: "M. Photographs", title: "Photographs",
+        description: "Upload elevation, detailed condition, and cavity photos separately. Images wider than 1024 pixels are scaled down proportionally before saving. Describe, classify, locate, and link each photo to a Section G item, then print each category to its own PDF.",
+        fields: [
+          { id: "photoStandards", label: "Photo format and documentation", hint: "Record image format, legibility, dates, resolution, page size, and PDF organization as applicable.", rows: 4 },
+          { id: "elevationPhotos", label: "Elevation Photos", type: "photos", category: "elevation", hint: "Upload overall façade and elevation photos. Use Print / Save PDF, then choose Save as PDF in the print dialog." },
+          { id: "conditionPhotos", label: "Detailed Condition Photos", type: "photos", category: "condition", hint: "Upload close-up photos documenting façade conditions. Use Print / Save PDF, then choose Save as PDF in the print dialog." },
+          { id: "cavityPhotos", label: "Cavity Photos", type: "photos", category: "cavity", hint: "Upload cavity wall and probe photos. Use Print / Save PDF, then choose Save as PDF in the print dialog." },
+          { id: "previousPhotos", label: "Previously uploaded photos", type: "photos", category: "legacy", hint: "Assign a category to previously saved photos to include them in its PDF." },
+          { id: "supplementalPhotos", label: "Supplemental photo documentation", hint: "Optional notes for photo documentation that is not uploaded here.", rows: 4 },
+          { id: "probePhotos", label: "M.3 Cavity wall probe photos", hint: "Identify probe photos and document openings, wall cross-section, tie type/spacing, relieving angle/flashing, and substrate condition as applicable.", rows: 6 }
+        ]
+      },
+      {
+        id: "N", label: "N. Building Classification", title: "Classification of Building for Current Report Filing Cycle",
+        description: "State the current-cycle classification and address the status of conditions from the previous report.",
+        fields: [
+          { id: "classificationReason", label: "Classification and basis", hint: "Explain how the reported conditions lead to the selected overall building classification.", rows: 4 },
+          { id: "priorCertification", label: "Certification regarding previous report conditions", hint: "Address whether prior conditions requiring repair were corrected and whether any SWARMP condition remains at the same location across consecutive cycles.", rows: 5 },
+          { id: "currentClassification", label: "Building classification", type: "select", options: ["", "SAFE", "SWARMP", "UNSAFE"] }
+        ]
+      },
+      {
+        id: "O", label: "O. QEWI Certification", title: "QEWI Certification, Seal, and Signature",
+        description: "Enter the certification text and the responsible inspector's professional details. Confirm final language and execution requirements with the QEWI.",
+        fields: [
+          { id: "certification", label: "Certification statement", hint: "Suggested wording from the supplied template. Confirm it remains current and accurate before signing.", rows: 5, defaultValue: "I certify that I am a Qualified Exterior Wall Inspector registered in accordance with 1 RCNY §101-07; that the critical examination of the building identified above was performed and completed under my direct supervision; and that this inspection was performed and completed in accordance with Title 28, Article 302 of the New York City Administrative Code and 1 RCNY §103-04." },
+          { id: "qewiName", label: "QEWI name and designation" },
+          { id: "qewiRegistration", label: "QEWI registration / license number" },
+          { id: "qewiFirm", label: "Firm" },
+          { id: "signatureDate", label: "Signature date", type: "date" },
+          { id: "sealSignature", label: "Seal and signature notation", hint: "Indicate where the professional seal and signature appear in the final submission." }
+        ]
+      },
+      {
+        id: "attachments", label: "Attachments", title: "Attachments",
+        description: "List every drawing, map, locator, and photo attachment included with the report.",
+        fields: [
+          {
+            id: "attachmentChecklist", label: "Required attachment checklist", type: "attachment-checklist",
+            hint: "Check each item included with the report.",
+            items: [
+              { id: "attachment1", label: "Attachment 1 — Location diagram (scale, north arrow, main entrance, façade dimensions including setbacks/returns, nearest cross street, close-up inspection locations and dates)" },
+              { id: "attachment2", label: "Attachment 2 — Façade mapping with all condition markers (UNSAFE/SWARMP), probe locations, and close-up intervals" },
+              { id: "attachment3", label: "Attachment 3 — Key plans" },
+              { id: "attachment4", label: "Attachment 4 — Key elevations" },
+              { id: "attachment5", label: "Attachment 5 — Locator drawings for each reported condition" },
+              { id: "attachment6", label: "Attachment 6 — Photo files per Section M (elevation, detailed condition, close-up inspection, and cavity wall probe photographs)" }
+            ]
+          },
+          { id: "attachmentList", label: "Additional attachment notes", hint: "Add details or attachments not captured in the checklist above.", rows: 8 }
+        ]
+      }
+    ];
+
+    const defaultDraft = { currentSection: 0, fields: {}, lists: {}, photos: [], causes: {}, completed: {} };
+    const PHOTO_DATABASE_NAME = "fisp-report-builder-photos";
+    const PHOTO_STORE_NAME = "photoBlobs";
+    const MAX_PHOTO_WIDTH = 1024;
+    const photoObjectUrls = new Map();
+    let photoDatabasePromise;
+    let photoRestorePromise;
+    const photoStatusByCategory = new Map();
+    const photoCategories = [
+      { id: "elevation", label: "Elevation Photos" },
+      { id: "condition", label: "Detailed Condition Photos" },
+      { id: "cavity", label: "Cavity Photos" }
+    ];
+    let draft = loadDraft();
+
+    const elements = {
+      stepList: document.getElementById("step-list"),
+      mobileSelect: document.getElementById("mobile-section-select"),
+      progressCount: document.getElementById("progress-count"),
+      progressBar: document.querySelector('[role="progressbar"]'),
+      progressValue: document.getElementById("progress-value"),
+      saveStatus: document.getElementById("save-status"),
+      kicker: document.getElementById("section-kicker"),
+      title: document.getElementById("section-title"),
+      description: document.getElementById("section-description"),
+      fields: document.getElementById("fields"),
+      complete: document.getElementById("section-complete"),
+      formView: document.getElementById("form-view"),
+      preview: document.getElementById("preview"),
+      previewContent: document.getElementById("preview-content")
+    };
+
+    function createEntryKey() {
+      if (typeof window.crypto?.randomUUID === "function") return window.crypto.randomUUID();
+      return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    }
+
+    function loadDraft() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return structuredClone(defaultDraft);
+        const parsed = JSON.parse(saved);
+        if (!parsed || typeof parsed !== "object" || typeof parsed.fields !== "object") {
+          throw new Error("The saved draft has an unexpected format.");
+        }
+        const fields = parsed.fields || {};
+        const lists = parsed.lists && typeof parsed.lists === "object" ? parsed.lists : {};
+        [
+          { key: "G.conditions", legacyKey: "description" },
+          { key: "G.appurtenances", legacyKey: "condition" }
+        ].forEach(({ key, legacyKey }) => {
+          const legacyValue = fields[key];
+          if (!Array.isArray(lists[key]) && typeof legacyValue === "string" && legacyValue.trim()) {
+            lists[key] = [{ classification: "", [legacyKey]: legacyValue }];
+            delete fields[key];
+          }
+        });
+        ["G.conditions", "G.appurtenances"].forEach(key => {
+          if (!Array.isArray(lists[key])) lists[key] = [];
+          lists[key].forEach(entry => {
+            if (!entry || typeof entry !== "object") throw new Error(`Saved ${key} entry is invalid.`);
+            if (!entry.key) entry.key = createEntryKey();
+          });
+        });
+        const photos = Array.isArray(parsed.photos) ? parsed.photos : [];
+        photos.forEach(photo => {
+          if (!photo || typeof photo !== "object") throw new Error("A saved photo record is invalid.");
+          if (!photo.key) photo.key = createEntryKey();
+          if (!Array.isArray(photo.linkedEntryKeys)) photo.linkedEntryKeys = [];
+        });
+        const legacyPhotoNotes = ["M.elevationPhotos", "M.conditionPhotos"]
+          .map(key => fields[key] ? fields[key].trim() : "")
+          .filter(Boolean);
+        if (legacyPhotoNotes.length) {
+          const supplementalKey = "M.supplementalPhotos";
+          const existingNotes = fields[supplementalKey] || "";
+          fields[supplementalKey] = [existingNotes, ...legacyPhotoNotes].filter(Boolean).join("\n\n");
+          delete fields["M.elevationPhotos"];
+          delete fields["M.conditionPhotos"];
+        }
+        if (typeof fields["H.causeAnalysis"] === "string" && fields["H.causeAnalysis"].trim()) {
+          fields["H.additionalAnalysis"] = [fields["H.additionalAnalysis"], fields["H.causeAnalysis"]].filter(Boolean).join("\n\n");
+          delete fields["H.causeAnalysis"];
+        }
+        return {
+          currentSection: Number.isInteger(parsed.currentSection) && parsed.currentSection >= 0 && parsed.currentSection < sections.length ? parsed.currentSection : 0,
+          fields,
+          lists,
+          photos,
+          causes: parsed.causes && typeof parsed.causes === "object" ? parsed.causes : {},
+          completed: parsed.completed || {}
+        };
+      } catch (error) {
+        window.setTimeout(() => setSaveStatus(`Could not load the saved draft: ${error.message}`), 0);
+        return structuredClone(defaultDraft);
+      }
+    }
+
+    function setSaveStatus(message, isError = false) {
+      elements.saveStatus.textContent = message;
+      elements.saveStatus.style.color = isError ? "#9a3e28" : "";
+    }
+
+    function saveDraft() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+        setSaveStatus("Draft is saved on this device.");
+      } catch (error) {
+        setSaveStatus(`Could not save draft: ${error.message}`, true);
+      }
+    }
+
+    function renderNavigation() {
+      elements.stepList.replaceChildren();
+      elements.mobileSelect.replaceChildren();
+      sections.forEach((section, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "step-button";
+        button.dataset.index = String(index);
+        button.setAttribute("aria-current", index === draft.currentSection ? "step" : "false");
+
+        const number = document.createElement("span");
+        number.className = "step-number";
+        number.textContent = draft.completed[section.id] ? "✓" : String(index + 1);
+        const name = document.createElement("span");
+        name.className = "step-name";
+        name.textContent = section.label;
+        button.append(number, name);
+        button.addEventListener("click", () => goToSection(index));
+        elements.stepList.append(button);
+
+        const option = document.createElement("option");
+        option.value = String(index);
+        option.textContent = section.label;
+        elements.mobileSelect.append(option);
+      });
+      elements.mobileSelect.value = String(draft.currentSection);
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const count = sections.filter(section => Boolean(draft.completed[section.id])).length;
+      const percent = sections.length ? (count / sections.length) * 100 : 0;
+      elements.progressCount.textContent = `${count} of ${sections.length} complete`;
+      elements.progressValue.style.width = `${percent}%`;
+      elements.progressBar.setAttribute("aria-valuenow", String(count));
+      elements.stepList.querySelectorAll(".step-button").forEach(button => {
+        const index = Number(button.dataset.index);
+        const section = sections[index];
+        button.classList.toggle("active", index === draft.currentSection);
+        button.classList.toggle("complete", Boolean(draft.completed[section.id]));
+        button.setAttribute("aria-current", index === draft.currentSection ? "step" : "false");
+        const number = button.querySelector(".step-number");
+        number.textContent = draft.completed[section.id] ? "✓" : String(index + 1);
+      });
+    }
+
+    function renderSection() {
+      const section = sections[draft.currentSection];
+      elements.kicker.textContent = `Section ${draft.currentSection + 1} of ${sections.length}`;
+      elements.title.textContent = section.title;
+      elements.description.textContent = section.description;
+      elements.fields.replaceChildren();
+      elements.complete.checked = Boolean(draft.completed[section.id]);
+
+      section.fields.forEach(field => {
+        if (field.type === "repeatable") {
+          elements.fields.append(renderRepeatableField(section, field));
+          return;
+        }
+        if (field.type === "photos") {
+          elements.fields.append(renderPhotoUploader(field));
+          return;
+        }
+        if (field.type === "condition-causes") {
+          elements.fields.append(renderConditionCauseFields(field));
+          return;
+        }
+        if (field.type === "attachment-checklist") {
+          elements.fields.append(renderAttachmentChecklist(section, field));
+          return;
+        }
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "field";
+        const label = document.createElement("label");
+        const inputId = `${section.id}-${field.id}`;
+        label.htmlFor = inputId;
+        label.textContent = field.label;
+        wrapper.append(label);
+
+        if (field.hint) {
+          const hint = document.createElement("p");
+          hint.className = "field-hint";
+          hint.textContent = field.hint;
+          wrapper.append(hint);
+        }
+
+        let input;
+        if (field.type === "select") {
+          input = document.createElement("select");
+          field.options.forEach(optionValue => {
+            const option = document.createElement("option");
+            option.value = optionValue;
+            option.textContent = optionValue || "Choose an option";
+            input.append(option);
+          });
+        } else if (field.rows) {
+          input = document.createElement("textarea");
+          input.rows = field.rows;
+          input.placeholder = "Enter report content…";
+        } else {
+          input = document.createElement("input");
+          input.type = field.type === "date" ? "date" : "text";
+          if (field.type !== "date") input.placeholder = "Enter report content…";
+        }
+        input.id = inputId;
+        input.name = field.id;
+        const fieldKey = `${section.id}.${field.id}`;
+        if (draft.fields[fieldKey] === undefined && field.defaultValue) {
+          draft.fields[fieldKey] = field.defaultValue;
+          saveDraft();
+        }
+        input.value = draft.fields[fieldKey] || "";
+        input.addEventListener("input", () => {
+          draft.fields[fieldKey] = input.value;
+          saveDraft();
+        });
+        input.addEventListener("change", () => {
+          draft.fields[fieldKey] = input.value;
+          saveDraft();
+        });
+        wrapper.append(input);
+        elements.fields.append(wrapper);
+      });
+
+      document.getElementById("previous-button").disabled = draft.currentSection === 0;
+      document.getElementById("next-button").textContent = draft.currentSection === sections.length - 1 ? "Review report →" : "Next section →";
+      elements.mobileSelect.value = String(draft.currentSection);
+      updateProgress();
+    }
+
+    function listEntries(sectionId, fieldId) {
+      const key = `${sectionId}.${fieldId}`;
+      if (!Array.isArray(draft.lists[key])) draft.lists[key] = [];
+      return draft.lists[key];
+    }
+
+    function conditionCauseEntries() {
+      const entries = listEntries("G", "conditions");
+      return entries.flatMap((entry, index) => {
+        if (entry.classification !== "SWARMP" && entry.classification !== "UNSAFE") return [];
+        return [{ entry, id: generatedId("G", "conditions", entries, index) }];
+      });
+    }
+
+    function renderConditionCauseFields(field) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "field";
+      const label = document.createElement("div");
+      label.className = "field-label";
+      label.textContent = field.label;
+      const hint = document.createElement("p");
+      hint.className = "field-hint";
+      hint.textContent = field.hint;
+      wrapper.append(label, hint);
+
+      const conditions = conditionCauseEntries();
+      if (conditions.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "repeatable-empty";
+        empty.textContent = "No SWARMP or UNSAFE conditions are currently listed in Section G.";
+        wrapper.append(empty);
+        return wrapper;
+      }
+
+      const list = document.createElement("div");
+      list.className = "repeatable-list";
+      conditions.forEach(({ entry, id }) => {
+        const card = document.createElement("div");
+        card.className = "repeatable-item";
+        const heading = document.createElement("h3");
+        heading.className = "repeatable-item-title";
+        heading.textContent = `${id} — ${entry.classification}`;
+        card.append(heading);
+
+        const context = [entry.location, entry.description, entry.mapReference].filter(Boolean).join(" — ");
+        if (context) {
+          const summary = document.createElement("p");
+          summary.className = "field-hint";
+          summary.textContent = context;
+          card.append(summary);
+        }
+
+        const causeId = `H-cause-${entry.key}`;
+        const causeLabel = document.createElement("label");
+        causeLabel.htmlFor = causeId;
+        causeLabel.textContent = "Cause of condition";
+        const causeInput = document.createElement("textarea");
+        causeInput.id = causeId;
+        causeInput.rows = 4;
+        causeInput.placeholder = "Describe the cause of this condition…";
+        causeInput.value = draft.causes[entry.key] || "";
+        causeInput.addEventListener("input", () => {
+          draft.causes[entry.key] = causeInput.value;
+          saveDraft();
+        });
+        const causeField = document.createElement("div");
+        causeField.className = "field";
+        causeField.append(causeLabel, causeInput);
+        card.append(causeField);
+        list.append(card);
+      });
+      wrapper.append(list);
+      return wrapper;
+    }
+
+    function renderAttachmentChecklist(section, field) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "field";
+      const label = document.createElement("div");
+      label.className = "field-label";
+      label.textContent = field.label;
+      const hint = document.createElement("p");
+      hint.className = "field-hint";
+      hint.textContent = field.hint;
+      const list = document.createElement("div");
+      list.className = "attachment-checklist";
+
+      field.items.forEach(item => {
+        const key = `${section.id}.${field.id}.${item.id}`;
+        const inputId = `${section.id}-${field.id}-${item.id}`;
+        const itemLabel = document.createElement("label");
+        itemLabel.className = "attachment-checklist-item";
+        itemLabel.htmlFor = inputId;
+        const checkbox = document.createElement("input");
+        checkbox.id = inputId;
+        checkbox.className = "attachment-checklist-toggle";
+        checkbox.type = "checkbox";
+        checkbox.checked = draft.fields[key] === "true";
+        checkbox.addEventListener("change", () => {
+          draft.fields[key] = checkbox.checked ? "true" : "";
+          saveDraft();
+        });
+        const text = document.createElement("span");
+        text.textContent = item.label;
+        itemLabel.append(checkbox, text);
+        list.append(itemLabel);
+      });
+
+      wrapper.append(label, hint, list);
+      return wrapper;
+    }
+
+    function unlinkPhotoEntry(entryKey) {
+      draft.photos.forEach(photo => {
+        photo.linkedEntryKeys = photo.linkedEntryKeys.filter(key => key !== entryKey);
+      });
+    }
+
+    function generatedId(sectionId, fieldId, entries, index) {
+      const classification = entries[index].classification;
+      if (!classification) return "";
+      const fieldIds = sectionId === "G" ? ["conditions", "appurtenances"] : [fieldId];
+      let sequence = 0;
+      for (const currentFieldId of fieldIds) {
+        const currentEntries = currentFieldId === fieldId ? entries : listEntries(sectionId, currentFieldId);
+        for (let currentIndex = 0; currentIndex < currentEntries.length; currentIndex += 1) {
+          if (currentEntries[currentIndex].classification === classification) sequence += 1;
+          if (currentFieldId === fieldId && currentIndex === index) {
+            const prefix = { SAFE: "S", SWARMP: "W", UNSAFE: "U" }[classification] || classification;
+            return `${prefix}-${String(sequence).padStart(2, "0")}`;
+          }
+        }
+      }
+      return "";
+    }
+
+    function renderRepeatableField(section, field) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "field";
+      const label = document.createElement("div");
+      label.className = "field-label";
+      label.textContent = field.label;
+      wrapper.append(label);
+
+      const hint = document.createElement("p");
+      hint.className = "field-hint";
+      hint.textContent = field.hint;
+      wrapper.append(hint);
+
+      const entries = listEntries(section.id, field.id);
+      const list = document.createElement("div");
+      list.className = "repeatable-list";
+      if (entries.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "repeatable-empty";
+        empty.textContent = field.emptyText || `No ${field.itemLabel.toLowerCase()}s added yet.`;
+        list.append(empty);
+      }
+
+      entries.forEach((entry, index) => {
+        const card = document.createElement("div");
+        card.className = "repeatable-item";
+        const cardHeader = document.createElement("div");
+        cardHeader.className = "repeatable-item-header";
+        const itemTitle = document.createElement("h3");
+        itemTitle.className = "repeatable-item-title";
+        itemTitle.textContent = `${field.itemLabel} ${index + 1}`;
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "button";
+        removeButton.textContent = "Delete";
+        removeButton.setAttribute("aria-label", `Delete ${field.itemLabel.toLowerCase()} ${index + 1}`);
+        removeButton.addEventListener("click", () => {
+          unlinkPhotoEntry(entry.key);
+          delete draft.causes[entry.key];
+          entries.splice(index, 1);
+          saveDraft();
+          renderSection();
+        });
+        cardHeader.append(itemTitle, removeButton);
+
+        const grid = document.createElement("div");
+        grid.className = "repeatable-grid";
+        if (field.classificationBased) {
+          const idField = document.createElement("div");
+          idField.className = "field";
+          const idInputId = `${section.id}-${field.id}-${index}-generated-id`;
+          const idLabel = document.createElement("label");
+          idLabel.htmlFor = idInputId;
+          idLabel.textContent = `${field.idLabel} (automatic)`;
+          const idInput = document.createElement("input");
+          idInput.id = idInputId;
+          idInput.className = "auto-id";
+          idInput.type = "text";
+          idInput.readOnly = true;
+          idInput.placeholder = "Choose a classification";
+          idInput.value = generatedId(section.id, field.id, entries, index);
+          idInput.dataset.generatedId = String(index);
+          idInput.dataset.listFieldId = field.id;
+          idField.append(idLabel, idInput);
+          grid.append(idField);
+
+          const classificationField = document.createElement("div");
+          classificationField.className = "field";
+          const classificationId = `${section.id}-${field.id}-${index}-classification`;
+          const classificationLabel = document.createElement("label");
+          classificationLabel.htmlFor = classificationId;
+          classificationLabel.textContent = "Classification";
+          const classificationSelect = document.createElement("select");
+          classificationSelect.id = classificationId;
+          classificationSelect.append(new Option("Choose a classification", ""));
+          ["SAFE", "SWARMP", "UNSAFE"].forEach(classification => {
+            classificationSelect.append(new Option(classification, classification));
+          });
+          classificationSelect.value = entry.classification || "";
+          classificationSelect.addEventListener("change", () => {
+            entry.classification = classificationSelect.value;
+            if (!entry.classification) unlinkPhotoEntry(entry.key);
+            elements.fields.querySelectorAll("[data-generated-id]").forEach(input => {
+              const listFieldId = input.dataset.listFieldId;
+              const listEntriesForField = listEntries(section.id, listFieldId);
+              input.value = generatedId(section.id, listFieldId, listEntriesForField, Number(input.dataset.generatedId));
+            });
+            saveDraft();
+          });
+          classificationField.append(classificationLabel, classificationSelect);
+          grid.append(classificationField);
+        }
+
+        field.itemFields.forEach(itemField => {
+          const itemFieldWrapper = document.createElement("div");
+          itemFieldWrapper.className = `field${itemField.wide ? " field-wide" : ""}`;
+          const itemFieldId = `${section.id}-${field.id}-${index}-${itemField.id}`;
+          const itemFieldLabel = document.createElement("label");
+          itemFieldLabel.htmlFor = itemFieldId;
+          itemFieldLabel.textContent = itemField.label;
+          let control;
+          if (itemField.rows) {
+            control = document.createElement("textarea");
+            control.rows = itemField.rows;
+            control.placeholder = "Enter details…";
+          } else {
+            control = document.createElement("input");
+            control.type = itemField.type === "date" ? "date" : "text";
+            if (itemField.type !== "date") control.placeholder = "Enter details…";
+          }
+          control.id = itemFieldId;
+          control.value = entry[itemField.id] || "";
+          const saveEntry = () => {
+            entry[itemField.id] = control.value;
+            saveDraft();
+          };
+          control.addEventListener("input", saveEntry);
+          control.addEventListener("change", saveEntry);
+          itemFieldWrapper.append(itemFieldLabel, control);
+          grid.append(itemFieldWrapper);
+        });
+
+        card.append(cardHeader, grid);
+        list.append(card);
+      });
+
+      const addButton = document.createElement("button");
+      addButton.type = "button";
+      addButton.className = "button repeatable-add";
+      addButton.textContent = `+ ${field.addLabel}`;
+      addButton.addEventListener("click", () => {
+        entries.push({ key: createEntryKey() });
+        saveDraft();
+        renderSection();
+      });
+      wrapper.append(list, addButton);
+      return wrapper;
+    }
+
+    function openPhotoDatabase() {
+      if (!window.indexedDB) return Promise.reject(new Error("This browser does not support local photo storage."));
+      if (!photoDatabasePromise) {
+        photoDatabasePromise = new Promise((resolve, reject) => {
+          let request;
+          try {
+            request = window.indexedDB.open(PHOTO_DATABASE_NAME, 1);
+          } catch (error) {
+            reject(error);
+            return;
+          }
+          request.onupgradeneeded = () => {
+            const database = request.result;
+            if (!database.objectStoreNames.contains(PHOTO_STORE_NAME)) database.createObjectStore(PHOTO_STORE_NAME);
+          };
+          request.onsuccess = () => {
+            request.result.onversionchange = () => request.result.close();
+            resolve(request.result);
+          };
+          request.onerror = () => reject(request.error || new Error("Could not open local photo storage."));
+          request.onblocked = () => reject(new Error("Local photo storage is blocked by another open tab."));
+        }).catch(error => {
+          photoDatabasePromise = null;
+          throw error;
+        });
+      }
+      return photoDatabasePromise;
+    }
+
+    async function storePhotoBlob(key, blob) {
+      const database = await openPhotoDatabase();
+      await new Promise((resolve, reject) => {
+        const transaction = database.transaction(PHOTO_STORE_NAME, "readwrite");
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error || new Error("Could not save this photo."));
+        transaction.onabort = () => reject(transaction.error || new Error("Saving this photo was aborted."));
+        transaction.objectStore(PHOTO_STORE_NAME).put(blob, key);
+      });
+    }
+
+    async function storePhotoBlobs(photoBlobs) {
+      if (photoBlobs.length === 0) return;
+      const database = await openPhotoDatabase();
+      await new Promise((resolve, reject) => {
+        const transaction = database.transaction(PHOTO_STORE_NAME, "readwrite");
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error || new Error("Could not restore the draft photos."));
+        transaction.onabort = () => reject(transaction.error || new Error("Restoring the draft photos was aborted."));
+        const store = transaction.objectStore(PHOTO_STORE_NAME);
+        photoBlobs.forEach(({ key, blob }) => store.put(blob, key));
+      });
+    }
+
+    async function readPhotoBlob(key) {
+      const database = await openPhotoDatabase();
+      return new Promise((resolve, reject) => {
+        const request = database.transaction(PHOTO_STORE_NAME, "readonly").objectStore(PHOTO_STORE_NAME).get(key);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error("Could not read the saved photo."));
+      });
+    }
+
+    async function deletePhotoBlobs(keys) {
+      if (keys.length === 0) return;
+      const database = await openPhotoDatabase();
+      await new Promise((resolve, reject) => {
+        const transaction = database.transaction(PHOTO_STORE_NAME, "readwrite");
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error || new Error("Could not remove saved photos."));
+        transaction.onabort = () => reject(transaction.error || new Error("Removing saved photos was aborted."));
+        const store = transaction.objectStore(PHOTO_STORE_NAME);
+        keys.forEach(key => store.delete(key));
+      });
+    }
+
+    function setPhotoUploadStatus(message, isError = false, category = "all") {
+      photoStatusByCategory.set(category, { message, isError });
+      document.querySelectorAll(".photo-upload-status").forEach(status => {
+        const statusCategory = status.dataset.category;
+        if (category !== "all" && statusCategory !== category) return;
+        status.textContent = message;
+        status.classList.toggle("error", isError);
+      });
+    }
+
+    function photosForCategory(category) {
+      return draft.photos.filter(photo => category === "legacy"
+        ? !photo.category || !photoCategories.some(item => item.id === photo.category)
+        : photo.category === category);
+    }
+
+    function sectionGPhotoOptions() {
+      return ["conditions", "appurtenances"].flatMap(fieldId => {
+        const entries = listEntries("G", fieldId);
+        return entries.flatMap((entry, index) => {
+          const id = generatedId("G", fieldId, entries, index);
+          if (!id) return [];
+          const label = fieldId === "conditions" ? "Condition" : "Appurtenance";
+          const detail = entry.location || entry.description || entry.name || entry.condition || "";
+          return [{ key: entry.key, id, label: `${id} — ${label}${detail ? `: ${detail}` : ""}` }];
+        });
+      });
+    }
+
+    async function resizePhotoToMaxWidth(file) {
+      let image;
+      let releaseImage = () => {};
+      try {
+        if (typeof window.createImageBitmap === "function") {
+          image = await window.createImageBitmap(file);
+          releaseImage = () => image.close();
+        } else {
+          const imageUrl = URL.createObjectURL(file);
+          releaseImage = () => URL.revokeObjectURL(imageUrl);
+          image = new Image();
+          await new Promise((resolve, reject) => {
+            image.onload = resolve;
+            image.onerror = () => reject(new Error("This image could not be decoded for resizing."));
+            image.src = imageUrl;
+          });
+        }
+
+        const sourceWidth = image.width || image.naturalWidth;
+        const sourceHeight = image.height || image.naturalHeight;
+        if (!sourceWidth || !sourceHeight) throw new Error("This image has invalid dimensions.");
+        if (sourceWidth <= MAX_PHOTO_WIDTH) return { blob: file, resized: false };
+
+        const width = MAX_PHOTO_WIDTH;
+        const height = Math.max(1, Math.round(sourceHeight * width / sourceWidth));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("This browser could not prepare the image for resizing.");
+        context.drawImage(image, 0, 0, width, height);
+
+        const outputType = ["image/jpeg", "image/png", "image/webp"].includes(file.type)
+          ? file.type
+          : "image/png";
+        const blob = await new Promise((resolve, reject) => {
+          canvas.toBlob(
+            result => result ? resolve(result) : reject(new Error("This browser could not create the resized image.")),
+            outputType,
+            0.9
+          );
+        });
+        return { blob, resized: true };
+      } finally {
+        releaseImage();
+      }
+    }
+
+    function renderPhotoUploader(field) {
+      const category = field.category;
+      const categoryPhotos = photosForCategory(category);
+      if (category === "legacy" && categoryPhotos.length === 0) return document.createDocumentFragment();
+      const wrapper = document.createElement("div");
+      wrapper.className = "field";
+      const label = document.createElement("div");
+      label.className = "field-label";
+      label.textContent = field.label;
+      const hint = document.createElement("p");
+      hint.className = "field-hint";
+      hint.textContent = field.hint;
+
+      const actions = document.createElement("div");
+      actions.className = "photo-upload-actions";
+      const fileInput = document.createElement("input");
+      fileInput.type = "file";
+      fileInput.accept = "image/*";
+      fileInput.multiple = true;
+      fileInput.className = "sr-only";
+      fileInput.setAttribute("aria-label", `Select ${field.label.toLowerCase()}`);
+      const folderInput = document.createElement("input");
+      folderInput.type = "file";
+      folderInput.accept = "image/*";
+      folderInput.multiple = true;
+      folderInput.setAttribute("webkitdirectory", "");
+      folderInput.setAttribute("directory", "");
+      folderInput.className = "sr-only";
+      folderInput.setAttribute("aria-label", `Select a folder of ${field.label.toLowerCase()}`);
+
+      const addFilesButton = document.createElement("button");
+      addFilesButton.type = "button";
+      addFilesButton.className = "button dark";
+      addFilesButton.textContent = `Choose ${field.label.toLowerCase()}`;
+      addFilesButton.addEventListener("click", () => fileInput.click());
+      const addFolderButton = document.createElement("button");
+      addFolderButton.type = "button";
+      addFolderButton.className = "button";
+      addFolderButton.textContent = "Choose photo folder";
+      addFolderButton.addEventListener("click", () => folderInput.click());
+      fileInput.addEventListener("change", () => {
+        const files = Array.from(fileInput.files || []);
+        fileInput.value = "";
+        addPhotoFiles(files, category);
+      });
+      folderInput.addEventListener("change", () => {
+        const files = Array.from(folderInput.files || []);
+        folderInput.value = "";
+        addPhotoFiles(files, category);
+      });
+      if (category === "legacy") {
+        actions.hidden = true;
+      } else {
+        const pdfButton = document.createElement("button");
+        pdfButton.type = "button";
+        pdfButton.className = "button";
+        pdfButton.textContent = "Print / Save PDF";
+        pdfButton.disabled = categoryPhotos.length === 0;
+        pdfButton.setAttribute("aria-label", `Print or save ${field.label} as a PDF`);
+        pdfButton.addEventListener("click", () => printPhotoCategory(category, field.label));
+        actions.append(addFilesButton, addFolderButton, pdfButton, fileInput, folderInput);
+      }
+
+      const status = document.createElement("p");
+      status.className = "photo-upload-status";
+      status.dataset.category = category;
+      status.setAttribute("aria-live", "polite");
+      const savedStatus = photoStatusByCategory.get(category) || photoStatusByCategory.get("all");
+      status.textContent = savedStatus?.message || "";
+      status.classList.toggle("error", Boolean(savedStatus?.isError));
+
+      const list = document.createElement("div");
+      list.className = "photo-list";
+      if (categoryPhotos.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "repeatable-empty";
+        empty.textContent = "No photos attached yet.";
+        list.append(empty);
+      }
+
+      categoryPhotos.forEach(photo => {
+        const index = draft.photos.indexOf(photo);
+        const card = document.createElement("div");
+        card.className = "photo-card";
+        const imageUrl = photoObjectUrls.get(photo.key);
+        if (imageUrl) {
+          const image = document.createElement("img");
+          image.className = "photo-preview";
+          image.src = imageUrl;
+          image.alt = photo.description || photo.name;
+          card.append(image);
+        } else {
+          const missing = document.createElement("p");
+          missing.className = "repeatable-empty";
+          missing.textContent = `Photo preview unavailable: ${photo.name}`;
+          card.append(missing);
+        }
+
+        const fields = document.createElement("div");
+        fields.className = "photo-card-fields";
+        const fileName = document.createElement("p");
+        fileName.className = "photo-file-name field-wide";
+        fileName.textContent = photo.name;
+        fields.append(fileName);
+
+        if (category === "legacy") {
+          const categoryField = document.createElement("div");
+          categoryField.className = "field field-wide";
+          const categoryLabel = document.createElement("label");
+          const categorySelectId = `photo-${photo.key}-category`;
+          categoryLabel.htmlFor = categorySelectId;
+          categoryLabel.textContent = "Photo category";
+          const categorySelect = document.createElement("select");
+          categorySelect.id = categorySelectId;
+          categorySelect.append(new Option("Choose a category", ""));
+          photoCategories.forEach(item => categorySelect.append(new Option(item.label, item.id)));
+          categorySelect.addEventListener("change", () => {
+            if (!categorySelect.value) return;
+            photo.category = categorySelect.value;
+            saveDraft();
+            renderSection();
+          });
+          categoryField.append(categoryLabel, categorySelect);
+          fields.append(categoryField);
+        }
+
+        const descriptionField = document.createElement("div");
+        descriptionField.className = "field field-wide";
+        const descriptionId = `photo-${photo.key}-description`;
+        const descriptionLabel = document.createElement("label");
+        descriptionLabel.htmlFor = descriptionId;
+        descriptionLabel.textContent = "Description";
+        const descriptionInput = document.createElement("textarea");
+        descriptionInput.id = descriptionId;
+        descriptionInput.rows = 2;
+        descriptionInput.placeholder = "Describe what this photo shows…";
+        descriptionInput.value = photo.description || "";
+        descriptionInput.addEventListener("input", () => {
+          photo.description = descriptionInput.value;
+          imageUrl && card.querySelector("img")?.setAttribute("alt", photo.description || photo.name);
+          saveDraft();
+        });
+        descriptionField.append(descriptionLabel, descriptionInput);
+        fields.append(descriptionField);
+
+        const classificationField = document.createElement("div");
+        classificationField.className = "field";
+        const classificationId = `photo-${photo.key}-classification`;
+        const classificationLabel = document.createElement("label");
+        classificationLabel.htmlFor = classificationId;
+        classificationLabel.textContent = "Classification";
+        const classificationSelect = document.createElement("select");
+        classificationSelect.id = classificationId;
+        classificationSelect.append(new Option("Choose a classification", ""));
+        ["SAFE", "SWARMP", "UNSAFE"].forEach(classification => {
+          classificationSelect.append(new Option(classification, classification));
+        });
+        classificationSelect.value = photo.classification || "";
+        classificationSelect.addEventListener("change", () => {
+          photo.classification = classificationSelect.value;
+          saveDraft();
+        });
+        classificationField.append(classificationLabel, classificationSelect);
+        fields.append(classificationField);
+
+        const locationField = document.createElement("div");
+        locationField.className = "field";
+        const locationId = `photo-${photo.key}-location`;
+        const locationLabel = document.createElement("label");
+        locationLabel.htmlFor = locationId;
+        locationLabel.textContent = "Location";
+        const locationInput = document.createElement("input");
+        locationInput.id = locationId;
+        locationInput.type = "text";
+        locationInput.placeholder = "Enter photo location…";
+        locationInput.value = photo.location || "";
+        locationInput.addEventListener("input", () => {
+          photo.location = locationInput.value;
+          saveDraft();
+        });
+        locationField.append(locationLabel, locationInput);
+        fields.append(locationField);
+
+        const links = document.createElement("fieldset");
+        links.className = "photo-links";
+        const legend = document.createElement("legend");
+        legend.textContent = "Linked Section G IDs";
+        links.append(legend);
+        const options = sectionGPhotoOptions();
+        if (options.length === 0) {
+          const emptyLinks = document.createElement("p");
+          emptyLinks.className = "photo-file-name";
+          emptyLinks.textContent = "Add classified conditions or appurtenances in Section G to link their IDs here.";
+          links.append(emptyLinks);
+        } else {
+          const optionList = document.createElement("div");
+          optionList.className = "photo-link-options";
+          options.forEach((option, optionIndex) => {
+            const optionId = `photo-${photo.key}-link-${optionIndex}`;
+            const optionLabel = document.createElement("label");
+            optionLabel.className = "photo-link-option";
+            optionLabel.htmlFor = optionId;
+            const checkbox = document.createElement("input");
+            checkbox.id = optionId;
+            checkbox.type = "checkbox";
+            checkbox.checked = photo.linkedEntryKeys.includes(option.key);
+            checkbox.addEventListener("change", () => {
+              const keys = new Set(photo.linkedEntryKeys);
+              if (checkbox.checked) keys.add(option.key);
+              else keys.delete(option.key);
+              photo.linkedEntryKeys = [...keys];
+              saveDraft();
+            });
+            const optionText = document.createElement("span");
+            optionText.textContent = option.label;
+            optionLabel.append(checkbox, optionText);
+            optionList.append(optionLabel);
+          });
+          links.append(optionList);
+        }
+        fields.append(links);
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "button photo-delete";
+        deleteButton.textContent = "Delete photo";
+        deleteButton.addEventListener("click", async () => {
+          try {
+            await deletePhotoBlobs([photo.key]);
+            const objectUrl = photoObjectUrls.get(photo.key);
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            photoObjectUrls.delete(photo.key);
+            draft.photos.splice(index, 1);
+            saveDraft();
+            setPhotoUploadStatus("Photo removed.", false, category);
+            renderSection();
+          } catch (error) {
+            setPhotoUploadStatus(`Could not remove ${photo.name}: ${error.message}`, true, category);
+          }
+        });
+        fields.append(deleteButton);
+        card.append(fields);
+        list.append(card);
+      });
+
+      wrapper.append(label, hint);
+      if (category !== "legacy") wrapper.append(actions);
+      wrapper.append(status, list);
+      return wrapper;
+    }
+
+    async function addPhotoFiles(fileList, category) {
+      const files = Array.from(fileList || []);
+      if (files.length === 0) return;
+      const failures = [];
+      let added = 0;
+      let resizedCount = 0;
+      for (const file of files) {
+        if (!file.type.startsWith("image/")) {
+          failures.push(`${file.name}: not an image file`);
+          continue;
+        }
+        const photo = {
+          key: createEntryKey(),
+          name: file.webkitRelativePath || file.name,
+          type: file.type,
+          category,
+          description: "",
+          classification: "",
+          location: "",
+          linkedEntryKeys: []
+        };
+        try {
+          const resizedPhoto = await resizePhotoToMaxWidth(file);
+          photo.type = resizedPhoto.blob.type || file.type;
+          await storePhotoBlob(photo.key, resizedPhoto.blob);
+          photoObjectUrls.set(photo.key, URL.createObjectURL(resizedPhoto.blob));
+          draft.photos.push(photo);
+          added += 1;
+          if (resizedPhoto.resized) resizedCount += 1;
+          saveDraft();
+        } catch (error) {
+          failures.push(`${file.name}: ${error.message}`);
+        }
+      }
+      if (draft.currentSection === sections.findIndex(section => section.id === "M")) renderSection();
+      const status = [`${added} photo${added === 1 ? "" : "s"} added.`];
+      if (resizedCount) status.push(`${resizedCount} resized to ${MAX_PHOTO_WIDTH}px wide.`);
+      if (failures.length) status.push(`Could not add: ${failures.join("; ")}.`);
+      setPhotoUploadStatus(status.join(" "), failures.length > 0, category);
+    }
+
+    async function restoreSavedPhotos() {
+      const failures = [];
+      await Promise.all(draft.photos.map(async photo => {
+        try {
+          const blob = await readPhotoBlob(photo.key);
+          if (!blob) throw new Error("stored image data is missing");
+          photoObjectUrls.set(photo.key, URL.createObjectURL(blob));
+        } catch (error) {
+          failures.push(`${photo.name}: ${error.message}`);
+        }
+      }));
+      if (failures.length) {
+        const message = `Some photo files could not be restored: ${failures.join("; ")}.`;
+        setPhotoUploadStatus(message, true);
+        setSaveStatus(message, true);
+      }
+      if (draft.currentSection === sections.findIndex(section => section.id === "M")) renderSection();
+    }
+
+    function goToSection(index) {
+      if (index < 0 || index >= sections.length) return;
+      draft.currentSection = index;
+      elements.formView.style.display = "";
+      elements.preview.classList.remove("visible");
+      renderSection();
+      renderNavigation();
+      saveDraft();
+      document.getElementById("editor").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function linkedSectionGIds(photo) {
+      const idsByKey = new Map(sectionGPhotoOptions().map(option => [option.key, option.id]));
+      return photo.linkedEntryKeys.map(key => idsByKey.get(key)).filter(Boolean);
+    }
+
+    function populatedConditionCauses() {
+      return conditionCauseEntries().flatMap(({ entry, id }) => {
+        const cause = draft.causes[entry.key]?.trim();
+        return cause ? [{ id, classification: entry.classification, location: entry.location, cause }] : [];
+      });
+    }
+
+    function reportMarkdown() {
+      const address = draft.fields["A.address"]?.trim();
+      const title = `# FAÇADE CRITICAL EXAMINATION REPORT${address ? ` — ${address}` : ""}`;
+      const parts = [title, "", "Prepared in accordance with the supplied report template.", ""];
+      sections.forEach(section => {
+        const entries = section.fields
+          .map(field => {
+            if (field.type === "repeatable") {
+              const items = listEntries(section.id, field.id)
+                .map((entry, index) => {
+                  const details = field.itemFields
+                    .map(itemField => {
+                      const value = entry[itemField.id]?.trim();
+                      return value ? `**${itemField.label}:** ${value}` : "";
+                    })
+                    .filter(Boolean);
+                  if (!entry.classification && details.length === 0) return "";
+                  const id = generatedId(section.id, field.id, listEntries(section.id, field.id), index);
+                  const title = id ? `**${id}**` : `**${field.itemLabel} ${index + 1}**`;
+                  const classification = entry.classification ? `Classification: ${entry.classification}` : "";
+                  return [title, classification, ...details].filter(Boolean).join("; ");
+                })
+                .filter(Boolean)
+                .map((item, index) => `${section.id === "G" ? `${index + 1}.` : "-"} ${item}`);
+              return items.length ? `**${field.label}:**\n\n${items.join("\n")}` : "";
+            }
+            if (field.type === "condition-causes") {
+              const items = populatedConditionCauses().map((item, index) => {
+                const location = item.location ? `; Location: ${item.location}` : "";
+                return `${index + 1}. **${item.id} — ${item.classification}**${location}; **Cause:** ${item.cause}`;
+              });
+              return items.length ? `**${field.label}:**\n\n${items.join("\n")}` : "";
+            }
+            if (field.type === "attachment-checklist") {
+              const items = field.items.map(item => {
+                const checked = draft.fields[`${section.id}.${field.id}.${item.id}`] === "true";
+                return `- [${checked ? "x" : " "}] ${item.label}`;
+              });
+              return `**${field.label}:**\n\n${items.join("\n")}`;
+            }
+            if (field.type === "photos") {
+              const items = photosForCategory(field.category).map(photo => {
+                const linkedIds = linkedSectionGIds(photo);
+                const details = [
+                  `File: ${photo.name}`,
+                  photo.description && `Description: ${photo.description}`,
+                  photo.classification && `Classification: ${photo.classification}`,
+                  photo.location && `Location: ${photo.location}`,
+                  linkedIds.length && `Section G IDs: ${linkedIds.join(", ")}`
+                ].filter(Boolean);
+                return `- ${details.join("; ")}`;
+              });
+              return items.length ? `**${field.label}:**\n\n${items.join("\n")}` : "";
+            }
+            const value = draft.fields[`${section.id}.${field.id}`]?.trim();
+            return value ? `**${field.label}:**\n\n${value}` : "";
+          })
+          .filter(Boolean);
+        if (entries.length) parts.push(`## ${section.label}`, "", ...entries.flatMap(entry => [entry, ""]));
+      });
+      return parts.join("\n").trim() + "\n";
+    }
+
+    function appendPrintText(parent, label, value) {
+      const heading = document.createElement("h3");
+      heading.textContent = label;
+      const paragraph = document.createElement("p");
+      paragraph.textContent = value;
+      parent.append(heading, paragraph);
+    }
+
+    function appendPrintField(parent, section, field) {
+      if (field.type === "condition-causes") {
+        const causes = populatedConditionCauses();
+        if (causes.length === 0) return false;
+        const heading = document.createElement("h3");
+        heading.textContent = field.label;
+        const list = document.createElement("ol");
+        causes.forEach(item => {
+          const row = document.createElement("li");
+          const title = document.createElement("strong");
+          title.textContent = `${item.id} — ${item.classification}`;
+          row.append(title);
+          if (item.location) row.append(document.createTextNode(` — Location: ${item.location}`));
+          const cause = document.createElement("p");
+          cause.textContent = `Cause: ${item.cause}`;
+          row.append(cause);
+          list.append(row);
+        });
+        parent.append(heading, list);
+        return true;
+      }
+
+      if (field.type === "attachment-checklist") {
+        const heading = document.createElement("h3");
+        heading.textContent = field.label;
+        const list = document.createElement("ol");
+        field.items.forEach(item => {
+          const row = document.createElement("li");
+          const checked = draft.fields[`${section.id}.${field.id}.${item.id}`] === "true";
+          row.textContent = `[${checked ? "x" : " "}] ${item.label}`;
+          list.append(row);
+        });
+        parent.append(heading, list);
+        return true;
+      }
+
+      if (field.type === "repeatable") {
+        const entries = listEntries(section.id, field.id);
+        const populated = entries.map((entry, index) => {
+          const details = field.itemFields
+            .map(itemField => {
+              const value = entry[itemField.id]?.trim();
+              return value ? `${itemField.label}: ${value}` : "";
+            })
+            .filter(Boolean);
+          if (!entry.classification && details.length === 0) return "";
+          const id = generatedId(section.id, field.id, entries, index);
+          const itemTitle = id || `${field.itemLabel} ${index + 1}`;
+          return { itemTitle, classification: entry.classification, details };
+        }).filter(Boolean);
+        if (populated.length === 0) return false;
+        const heading = document.createElement("h3");
+        heading.textContent = field.label;
+        const list = document.createElement(section.id === "G" ? "ol" : "ul");
+        populated.forEach(item => {
+          const row = document.createElement("li");
+          const title = document.createElement("strong");
+          title.textContent = item.itemTitle;
+          row.append(title);
+          const details = [
+            item.classification && `Classification: ${item.classification}`,
+            ...item.details
+          ].filter(Boolean);
+          if (details.length) row.append(document.createTextNode(` — ${details.join("; ")}`));
+          list.append(row);
+        });
+        parent.append(heading, list);
+        return true;
+      }
+
+      if (field.type === "photos") {
+        const photos = photosForCategory(field.category);
+        if (photos.length === 0) return false;
+        const heading = document.createElement("h3");
+        heading.textContent = field.label;
+        parent.append(heading);
+        photos.forEach(photo => appendPrintablePhoto(parent, photo));
+        return true;
+      }
+
+      const value = draft.fields[`${section.id}.${field.id}`]?.trim();
+      if (!value) return false;
+      appendPrintText(parent, field.label, value);
+      return true;
+    }
+
+    function appendPrintablePhoto(parent, photo) {
+      const figure = document.createElement("figure");
+      const imageUrl = photoObjectUrls.get(photo.key);
+      if (imageUrl) {
+        const image = document.createElement("img");
+        image.src = imageUrl;
+        image.alt = photo.description || photo.name;
+        figure.append(image);
+      } else {
+        const missing = document.createElement("p");
+        missing.className = "print-photo-missing";
+        missing.textContent = `Photo file unavailable: ${photo.name}`;
+        figure.append(missing);
+      }
+      const caption = document.createElement("figcaption");
+      const linkedIds = linkedSectionGIds(photo);
+      const details = [
+        photo.name,
+        photo.description && `Description: ${photo.description}`,
+        photo.classification && `Classification: ${photo.classification}`,
+        photo.location && `Location: ${photo.location}`,
+        linkedIds.length && `Section G IDs: ${linkedIds.join(", ")}`
+      ].filter(Boolean);
+      caption.textContent = details.join("\n");
+      figure.append(caption);
+      parent.append(figure);
+    }
+
+    function buildPrintableReport() {
+      const report = document.getElementById("print-report");
+      report.replaceChildren();
+      const title = document.createElement("h1");
+      const address = draft.fields["A.address"]?.trim();
+      title.textContent = `Façade Critical Examination Report${address ? ` — ${address}` : ""}`;
+      const subtitle = document.createElement("p");
+      subtitle.className = "print-subtitle";
+      subtitle.textContent = "Prepared in accordance with the supplied report template.";
+      report.append(title, subtitle);
+
+      sections.forEach(section => {
+        const content = document.createElement("section");
+        const heading = document.createElement("h2");
+        heading.textContent = section.label;
+        content.append(heading);
+        const hasContent = section.fields.map(field => appendPrintField(content, section, field)).some(Boolean);
+        if (hasContent) report.append(content);
+      });
+    }
+
+    async function printReport() {
+      const incompleteSections = sections.filter(section => !draft.completed[section.id]);
+      if (incompleteSections.length) {
+        const names = incompleteSections.map(section => `• ${section.label}`).join("\n");
+        const proceed = window.confirm(
+          `${incompleteSections.length} of ${sections.length} sections are not marked complete:\n\n${names}\n\nPrint / save the PDF anyway?`
+        );
+        if (!proceed) {
+          setSaveStatus("PDF printing cancelled; mark all sections complete or confirm printing again.");
+          return;
+        }
+      }
+      try {
+        await photoRestorePromise;
+        const unavailable = draft.photos.filter(photo => !photoObjectUrls.has(photo.key));
+        if (unavailable.length) {
+          throw new Error(`Photo files are unavailable: ${unavailable.map(photo => photo.name).join(", ")}. Remove or restore these photos before printing.`);
+        }
+        buildPrintableReport();
+        const images = Array.from(document.querySelectorAll("#print-report img"));
+        await Promise.all(images.map(image => {
+          if (typeof image.decode === "function") return image.decode();
+          if (image.complete) return Promise.resolve();
+          return new Promise((resolve, reject) => {
+            image.onload = resolve;
+            image.onerror = () => reject(new Error(`Could not load ${image.alt || "a report photo"} for printing.`));
+          });
+        }));
+        window.print();
+        setSaveStatus("Print dialog opened. Choose Save as PDF to create the report PDF.");
+      } catch (error) {
+        setSaveStatus(`Could not prepare the report for printing: ${error.message}`, true);
+      }
+    }
+
+    async function printPhotoCategory(category, label) {
+      try {
+        await photoRestorePromise;
+        const photos = photosForCategory(category);
+        if (photos.length === 0) throw new Error(`There are no ${label.toLowerCase()} to export.`);
+        const unavailable = photos.filter(photo => !photoObjectUrls.has(photo.key));
+        if (unavailable.length) {
+          throw new Error(`Photo files are unavailable: ${unavailable.map(photo => photo.name).join(", ")}. Restore or remove these photos before exporting.`);
+        }
+
+        const report = document.getElementById("print-report");
+        report.replaceChildren();
+        const heading = document.createElement("h1");
+        heading.textContent = label;
+        const address = draft.fields["A.address"]?.trim();
+        const subtitle = document.createElement("p");
+        subtitle.className = "print-subtitle";
+        subtitle.textContent = address ? `Façade photo attachments — ${address}` : "Façade photo attachments";
+        report.append(heading, subtitle);
+        photos.forEach(photo => appendPrintablePhoto(report, photo));
+
+        const images = Array.from(report.querySelectorAll("img"));
+        await Promise.all(images.map(image => {
+          if (typeof image.decode === "function") return image.decode();
+          if (image.complete) return Promise.resolve();
+          return new Promise((resolve, reject) => {
+            image.onload = resolve;
+            image.onerror = () => reject(new Error(`Could not load ${image.alt || "a category photo"} for printing.`));
+          });
+        }));
+
+        const previousTitle = document.title;
+        document.title = `${label}${address ? ` - ${address}` : ""}`;
+        window.addEventListener("afterprint", () => {
+          document.title = previousTitle;
+        }, { once: true });
+        window.print();
+        setSaveStatus(`Print dialog opened for ${label}. Choose Save as PDF to create this category's PDF.`);
+      } catch (error) {
+        setSaveStatus(`Could not prepare the ${label.toLowerCase()} PDF: ${error.message}`, true);
+      }
+    }
+
+    function showPreview() {
+      previewMode = true;
+      elements.formView.style.display = "none";
+      elements.preview.classList.add("visible");
+      const markdown = reportMarkdown();
+      elements.previewContent.textContent = markdown.trim() === "# FAÇADE CRITICAL EXAMINATION REPORT\n\nPrepared in accordance with the supplied report template." ? "No report content yet. Start filling in the prompts, then preview your report here." : markdown;
+      elements.previewContent.classList.toggle("empty-preview", elements.previewContent.textContent.startsWith("No report content yet."));
+    }
+
+    function downloadReport() {
+      const content = reportMarkdown();
+      const address = draft.fields["A.address"] || "building";
+      const filename = address.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "building";
+      const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `fisp-report-${filename}.md`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function downloadWordDocument() {
+      try {
+        await photoRestorePromise;
+        const unavailable = draft.photos.filter(photo => !photoObjectUrls.has(photo.key));
+        if (unavailable.length) {
+          throw new Error(`Photo files are unavailable: ${unavailable.map(photo => photo.name).join(", ")}. Restore or remove these photos before exporting.`);
+        }
+        buildPrintableReport();
+        const report = document.getElementById("print-report").cloneNode(true);
+        const images = Array.from(report.querySelectorAll("img"));
+        if (images.length !== draft.photos.length) throw new Error("The report photos could not be matched to their stored image files.");
+        await Promise.all(images.map(async (image, index) => {
+          const photo = draft.photos[index];
+          const blob = await readPhotoBlob(photo.key);
+          if (!blob) throw new Error(`Photo data is missing for ${photo.name}.`);
+          image.src = `data:${blob.type || "application/octet-stream"};base64,${await blobToBase64(blob)}`;
+        }));
+
+        const html = `<!doctype html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">
+<head>
+<meta charset="utf-8">
+<meta name="ProgId" content="Word.Document">
+<title>FISP Report</title>
+<style>
+body { color: #111; font: 11pt/1.45 Arial, sans-serif; }
+h1 { margin: 0 0 5pt; font-size: 18pt; }
+h2 { margin: 22pt 0 9pt; padding-bottom: 4pt; border-bottom: 1px solid #999; font-size: 14pt; }
+h3 { margin: 13pt 0 5pt; font-size: 11pt; }
+p { margin: 3pt 0 8pt; white-space: pre-wrap; overflow-wrap: anywhere; }
+ul, ol { margin: 5pt 0 12pt; padding-left: 20pt; }
+li { margin-bottom: 7pt; page-break-inside: avoid; }
+figure { margin: 12pt 0 18pt; page-break-inside: avoid; }
+img { display: block; max-width: 100%; max-height: 6.5in; margin: 0 auto; }
+figcaption { display: block; margin-top: 5pt; font-size: 9pt; white-space: pre-wrap; }
+</style>
+</head>
+<body>${report.innerHTML}</body>
+</html>`;
+        const blob = new Blob([html], { type: "application/msword;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const address = draft.fields["A.address"] || "building";
+        const filename = address.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "building";
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `fisp-report-${filename}.doc`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setSaveStatus("Word-compatible report document downloaded.");
+      } catch (error) {
+        setSaveStatus(`Could not prepare the Word document: ${error.message}`, true);
+      }
+    }
+
+    async function blobToBase64(blob) {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = "";
+      const chunkSize = 0x8000;
+      for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+      }
+      return window.btoa(binary);
+    }
+
+    function base64ToBlob(base64, type) {
+      const binary = window.atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+      return new Blob([bytes], { type });
+    }
+
+    function isObjectRecord(value) {
+      return value !== null && typeof value === "object" && !Array.isArray(value);
+    }
+
+    function parseDraftFile(payload) {
+      if (!isObjectRecord(payload) || payload.format !== DRAFT_FILE_FORMAT || payload.version !== DRAFT_FILE_VERSION) {
+        throw new Error("This is not a supported FISP Report Builder draft file.");
+      }
+      const source = payload.draft;
+      if (!isObjectRecord(source) || !isObjectRecord(source.fields) || !isObjectRecord(source.lists)
+        || !Array.isArray(source.photos) || !isObjectRecord(source.causes) || !isObjectRecord(source.completed)) {
+        throw new Error("The draft file is missing required report data.");
+      }
+      if (!Number.isInteger(source.currentSection) || source.currentSection < 0 || source.currentSection >= sections.length) {
+        throw new Error("The draft file contains an invalid current section.");
+      }
+      if (Object.values(source.fields).some(value => typeof value !== "string")
+        || Object.values(source.causes).some(value => typeof value !== "string")
+        || Object.values(source.lists).some(entries => !Array.isArray(entries) || entries.some(entry => !isObjectRecord(entry)))) {
+        throw new Error("The draft file contains invalid field or repeatable-list data.");
+      }
+      if (!Array.isArray(payload.photoFiles)) throw new Error("The draft file is missing its photo data.");
+
+      const storedPhotoFiles = new Map();
+      payload.photoFiles.forEach(photoFile => {
+        if (!isObjectRecord(photoFile) || typeof photoFile.key !== "string"
+          || typeof photoFile.type !== "string" || typeof photoFile.base64 !== "string"
+          || storedPhotoFiles.has(photoFile.key)) {
+          throw new Error("The draft file contains invalid or duplicate photo data.");
+        }
+        storedPhotoFiles.set(photoFile.key, photoFile);
+      });
+      if (storedPhotoFiles.size !== source.photos.length) {
+        throw new Error("The draft file's photo records do not match its saved photos.");
+      }
+
+      const restoredDraft = structuredClone(source);
+      const photoBlobs = [];
+      const seenPhotoKeys = new Set();
+      restoredDraft.photos.forEach(photo => {
+        if (!isObjectRecord(photo) || typeof photo.key !== "string" || seenPhotoKeys.has(photo.key)
+          || typeof photo.name !== "string" || !Array.isArray(photo.linkedEntryKeys)
+          || photo.linkedEntryKeys.some(key => typeof key !== "string")) {
+          throw new Error("The draft file contains an invalid photo record.");
+        }
+        seenPhotoKeys.add(photo.key);
+        const storedPhoto = storedPhotoFiles.get(photo.key);
+        if (!storedPhoto) throw new Error(`Photo data is missing for ${photo.name}.`);
+        const blob = base64ToBlob(storedPhoto.base64, storedPhoto.type);
+        const key = createEntryKey();
+        photo.key = key;
+        photoBlobs.push({ key, blob });
+      });
+
+      return { draft: restoredDraft, photoBlobs };
+    }
+
+    async function downloadDraftFile() {
+      try {
+        await photoRestorePromise;
+        const photoFiles = await Promise.all(draft.photos.map(async photo => {
+          const blob = await readPhotoBlob(photo.key);
+          if (!blob) throw new Error(`Photo data is missing for ${photo.name}.`);
+          return { key: photo.key, type: blob.type, base64: await blobToBase64(blob) };
+        }));
+        const payload = {
+          format: DRAFT_FILE_FORMAT,
+          version: DRAFT_FILE_VERSION,
+          savedAt: new Date().toISOString(),
+          draft,
+          photoFiles
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const address = draft.fields["A.address"] || "building";
+        const filename = address.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "building";
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `fisp-draft-${filename}.json`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setSaveStatus("Draft file downloaded. Keep it to restore this report in a later session.");
+      } catch (error) {
+        setSaveStatus(`Could not save draft file: ${error.message}`, true);
+      }
+    }
+
+    async function loadDraftFile(file) {
+      if (!file) return;
+      if (!window.confirm("Loading this draft file will replace the report currently saved in this browser. Continue?")) {
+        setSaveStatus("Draft file was not loaded.");
+        return;
+      }
+      try {
+        const payload = JSON.parse(await file.text());
+        const { draft: restoredDraft, photoBlobs } = parseDraftFile(payload);
+        const previousPhotoKeys = draft.photos.map(photo => photo.key);
+        await storePhotoBlobs(photoBlobs);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(restoredDraft));
+        } catch (error) {
+          try {
+            await deletePhotoBlobs(photoBlobs.map(photo => photo.key));
+          } catch (cleanupError) {
+            throw new Error(`Could not save the restored draft in this browser: ${error.message}. Temporary photo cleanup also failed: ${cleanupError.message}`);
+          }
+          throw new Error(`Could not save the restored draft in this browser: ${error.message}`);
+        }
+
+        photoObjectUrls.forEach(url => URL.revokeObjectURL(url));
+        photoObjectUrls.clear();
+        draft = restoredDraft;
+        photoStatusByCategory.clear();
+        renderNavigation();
+        renderSection();
+        setPhotoUploadStatus("");
+        photoRestorePromise = restoreSavedPhotos();
+        await photoRestorePromise;
+
+        const missingPhotos = draft.photos.filter(photo => !photoObjectUrls.has(photo.key)).map(photo => photo.name);
+        let status = missingPhotos.length
+          ? `Draft loaded, but these photos could not be restored: ${missingPhotos.join(", ")}.`
+          : "Draft file loaded and saved in this browser.";
+        try {
+          await deletePhotoBlobs(previousPhotoKeys);
+        } catch (error) {
+          status += ` Previous photo data could not be removed from browser storage: ${error.message}`;
+        }
+        setSaveStatus(status, status.includes("could not"));
+      } catch (error) {
+        setSaveStatus(`Could not load draft file: ${error.message}`, true);
+      }
+    }
+
+    document.getElementById("previous-button").addEventListener("click", () => goToSection(draft.currentSection - 1));
+    document.getElementById("next-button").addEventListener("click", () => {
+      if (draft.currentSection === sections.length - 1) showPreview();
+      else goToSection(draft.currentSection + 1);
+    });
+    document.getElementById("section-complete").addEventListener("change", event => {
+      const section = sections[draft.currentSection];
+      draft.completed[section.id] = event.target.checked;
+      updateProgress();
+      saveDraft();
+    });
+    document.getElementById("preview-button").addEventListener("click", showPreview);
+    document.getElementById("back-to-form-button").addEventListener("click", () => {
+      elements.formView.style.display = "";
+      elements.preview.classList.remove("visible");
+    });
+    document.getElementById("download-button").addEventListener("click", downloadReport);
+    document.getElementById("word-button").addEventListener("click", downloadWordDocument);
+    document.getElementById("print-button").addEventListener("click", printReport);
+    document.getElementById("export-draft-button").addEventListener("click", downloadDraftFile);
+    document.getElementById("import-draft-button").addEventListener("click", () => {
+      document.getElementById("draft-file-input").click();
+    });
+    document.getElementById("draft-file-input").addEventListener("change", event => {
+      const input = event.target;
+      const file = input.files?.[0];
+      input.value = "";
+      loadDraftFile(file);
+    });
+    document.getElementById("clear-draft-button").addEventListener("click", async () => {
+      if (!window.confirm("Clear all saved report content from this browser? This cannot be undone.")) return;
+      let photoStorageError = "";
+      try {
+        await deletePhotoBlobs(draft.photos.map(photo => photo.key));
+      } catch (error) {
+        photoStorageError = ` Photo files could not be removed from browser storage: ${error.message}`;
+      }
+      photoObjectUrls.forEach(url => URL.revokeObjectURL(url));
+      photoObjectUrls.clear();
+      draft = structuredClone(defaultDraft);
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        setSaveStatus(`Draft cleared.${photoStorageError}`, Boolean(photoStorageError));
+      } catch (error) {
+        setSaveStatus(`Could not clear saved draft: ${error.message}`, true);
+      }
+      photoStatusByCategory.clear();
+      setPhotoUploadStatus("");
+      renderNavigation();
+      renderSection();
+    });
+    elements.mobileSelect.addEventListener("change", event => goToSection(Number(event.target.value)));
+
+    renderNavigation();
+    renderSection();
+    photoRestorePromise = restoreSavedPhotos();
+  </script>
+</body>
+</html>
