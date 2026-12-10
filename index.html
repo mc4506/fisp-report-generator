@@ -203,6 +203,18 @@
       accent-color: var(--green);
     }
     .field input, .field select { min-height: 42px; }
+    .standard-language-bar { margin: 0 0 8px; }
+    .field .standard-language-select {
+      width: auto;
+      max-width: 100%;
+      min-height: 0;
+      padding: 6px 10px;
+      border-color: #c9dccf;
+      background: var(--green-light);
+      color: var(--green-dark);
+      font-size: 12px;
+      font-weight: 650;
+    }
     .field textarea { min-height: 112px; resize: vertical; line-height: 1.55; }
     .field input::placeholder, .field textarea::placeholder { color: #a0aaa4; }
     .field input:focus, .field select:focus, .field textarea:focus { border-color: #7e9f8c; outline: 3px solid #dfece2; }
@@ -346,6 +358,7 @@
       </div>
     </div>
     <div class="top-actions">
+      <button class="button ghost" id="lookup-button" type="button">Look up building</button>
       <button class="button ghost" id="preview-button" type="button">Preview report</button>
       <button class="button primary" id="download-button" type="button">Download Markdown</button>
       <button class="button primary" id="word-button" type="button">Download Word document</button>
@@ -424,6 +437,146 @@
   </main>
   <article class="print-report" id="print-report" aria-hidden="true"></article>
 
+  <script src="building-lookup.js"></script>
+  <script>
+    /*
+     * STANDARD LANGUAGE LIBRARY
+     * Boilerplate inserted by the "Insert standard language…" picker shown above narrative fields.
+     *
+     * Keys:
+     *   "<sectionId>.<fieldId>"              plain text areas (e.g. "executive.summary", "J.violations")
+     *   "<sectionId>.<listId>.<itemFieldId>" text areas inside repeatable items (e.g. "G.conditions.description")
+     *   "H.cause"                            the per-condition cause boxes in Section H
+     *
+     * Tokens filled automatically from the draft when available (otherwise left as a [PLACEHOLDER]):
+     *   {address}  Section A address            {cycle}    Report filing cycle
+     *   {firm}     Section O firm               {qewiName} Section O QEWI name
+     *   {qewiDate} Critical examination completion date
+     *   {status}   Building classification (Section N, else Executive Overview)
+ *   {coNumber} Section C certificate of occupancy
+     * Anything else in [SQUARE BRACKETS] is a placeholder to fill in by hand.
+     */
+    const STANDARD_LANGUAGE = {
+      "executive.summary": [
+        { label: "Intro – inspection basis", text: `As requested by the client, {firm} performed the Cycle {cycle} inspection of {address}. The inspection was performed in accordance with the Administrative Code of the City of New York Title 28, Article 302 and 1 RCNY §103-04, Periodic Inspection of Exterior Walls and Appurtenances of Buildings, and the DOB Memo dated May 5, 2014, for "Handrail and Guard Assemblies" Inspection.` },
+        { label: "Prior filing – none (new building)", text: `There was no previously filed Local Law 11/98 Report since the building construction was completed in [YEAR].` },
+        { label: "Prior filing – SAFE", text: `PREVIOUS FILING STATUS: The previously filed Cycle [PRIOR CYCLE] FISP Report classified the building as "SAFE".` },
+        { label: "Prior filing – SWARMP", text: `PREVIOUS FILING STATUS: The previously filed Cycle [PRIOR CYCLE] FISP Report, prepared by [PRIOR FIRM] and filed on [PRIOR FILING DATE], classified the building as "SWARMP".` },
+        { label: "Finding – SAFE, owner informed", text: `SAFE: After our inspections on [INSPECTION DATES] at the above-mentioned property, no UNSAFE or SWARMP conditions were observed. The owner was informed that the current inspection would be filed as "SAFE".` },
+        { label: "Building description paragraph", text: `Building Description: {address} is a [NUMBER]-story building located in [NEIGHBORHOOD] and is approximately [HEIGHT] feet high. The building was built circa [YEAR]. The exterior walls consist of [EXTERIOR WALL SYSTEM]. The certificate of occupancy is #{coNumber}. This is a [OCCUPANCY / USE] building. There are setbacks at [SETBACK FLOORS AND ELEVATIONS].` },
+        { label: "Response to DOB plan examiner comment", text: `The DOB Plan Examiner rejected the report on [DATE] with the following comment: [EXAMINER COMMENT]\n\nResponse: [RESPONSE]` },
+        { label: "Prior SWARMP repairs confirmed complete", text: `{firm} confirms that all façade work has been completed as per the permit drawings and specifications, and a DOB Letter of Completion has been obtained for permit # [PERMIT NUMBER]. See attached DOB Letter of Completion and photos of all previous SWARMP repairs before and after repairs were completed.` }
+      ],
+      "executive.scope": [
+        { label: "Visual examination from vantage points", text: `Visual examination of building façades was conducted from street level, the main roof, and setback roofs with the aid of high-powered binoculars.` },
+        { label: "Continuous close-up – boom truck", text: `Continuous up-close examination of the [ELEVATION] façade ([STREET] facing façade) from the [START FLOOR] to the [END FLOOR] was performed on [DATE] via boom truck operated by [OPERATOR]. The inspection was conducted by [INSPECTOR] of {firm}.` },
+        { label: "Continuous close-up – rooftop BMU", text: `Continuous up-close examinations were performed at the [ELEVATIONS] façades via Rooftop Building Maintenance Unit operated by [OPERATOR] on [DATES].` },
+        { label: "Continuous close-up – rope access (IRA)", text: `Continuous up-close examinations were performed at the [ELEVATIONS] elevations via Industrial Rope Access (IRA) by [RIGGER] on [DATE].` },
+        { label: "Physical examination count", text: `[NUMBER WORDS] ([N]) physical examinations were performed in total: [N] at the North elevation; [N] at the South elevation; [N] at the East elevation; [N] at the West elevation. Inspection locations are indicated on the Plot Plan in the supporting documents.` },
+        { label: "Cavity wall probes (borescope)", text: `Cavity wall probing was performed on the [ELEVATION] elevation on [DATE] to verify spacing and condition of masonry wall ties using borescope imaging.` },
+        { label: "Not a cavity wall building", text: `The building is not a cavity wall construction building. The building is a [EXTERIOR WALL SYSTEM] building.` },
+        { label: "QEWI final inspection", text: `QEWI visit was performed on {qewiDate}, and the associated photos are attached in the supporting documents section.` }
+      ],
+      "executive.conclusions": [
+        { label: "Classification statement", text: `Based on our observations during the Critical Examination, the building is classified as "{status}".` }
+      ],
+      "C.buildingDescription": [
+        { label: "Building description paragraph", text: `{address} is a [NUMBER]-story [OCCUPANCY / USE] building, approximately [HEIGHT] feet in height, built circa [YEAR]. Lot and building dimensions are approximately [DIMENSIONS]. The certificate of occupancy is #{coNumber}. There are setbacks at [SETBACK FLOORS AND ELEVATIONS].` }
+      ],
+      "C.wallConstruction": [
+        { label: "Glass curtain wall / steel frame", text: `The exterior walls consist of a glass and aluminum curtain wall system with metal spandrel panels on a steel frame structure, with a granite plinth at the ground floor.` },
+        { label: "Concrete frame, aluminum clad", text: `The building is a concrete frame structure clad with aluminum. The windows are aluminum casement in-swing windows with PTAC louvres underneath. The main roof parapet is an aluminum clad parapet.` },
+        { label: "Concrete frame + curtain wall + cavity wall", text: `The building is constructed of poured-in-place concrete columns and slabs with a glass and aluminum curtain wall system enclosing the [ELEVATIONS] street-facing elevations. There is a brick masonry cavity wall façade at the [ELEVATIONS] elevations.` }
+      ],
+      "D.changesSincePrior": [
+        { label: "No repairs – new building", text: `No substantial repairs or maintenance have been performed since the building was constructed in [YEAR].` },
+        { label: "No repairs since prior cycle", text: `No repairs or revisions to the exterior enclosure were performed prior to the Cycle {cycle} inspection. No significant signs of building settlement were noted during our observations.` },
+        { label: "Repair campaign under permit", text: `A comprehensive façade repair campaign was performed by [CONTRACTOR] in [YEARS] to address SWARMP conditions noted in the Cycle [PRIOR CYCLE] FISP Report under DOB Permit # [PERMIT NUMBER]. Repairs included:` },
+        { label: "Repair – glass railing reset", text: `Deflected Glass Railing Resetting was performed by removing the deflected piece of glass railing. The glass railing was then reset in the existing shoe. Located at [LOCATION]. See Photo #[N].` },
+        { label: "Repair – cracked concrete curb", text: `Cracked Concrete Curb Repair was performed by removing the cracked section of concrete at the curb. Formwork was built and new concrete was poured and reinforced with dowels. Located at [LOCATION]. See Photo #[N].` },
+        { label: "Repair – delaminated gasket", text: `Delaminated Gasket Repair was performed by removing the delaminated gasket and cleaning out the joint. A new gasket was installed at the location of the delaminated gasket. Located at [LOCATION]. See Photo #[N].` },
+        { label: "Repair – sealant at coping joints", text: `Delaminated Sealant at Coping Joints Repair was performed by removing existing sealant and backer rod at cracked and open areas and scraping and priming the surfaces prior to installing new backer rod and silicone sealant. Located at [LOCATION]. See Photo #[N].` },
+        { label: "Repair – shifted granite plinth", text: `Shifted Granite Plinth Repair was performed by removing and resetting the shifted granite plinth. Located at [LOCATION]. See Photo #[N].` },
+        { label: "Repair – cracked granite dutchman", text: `Cracked granite repairs were performed by removing cracked sections of granite, saw cutting and squaring off edges, and installing a new granite section with masonry pins. New granite matched existing adjacent granite in color, texture and finish. Located at [LOCATION]. See Photo #[N].` },
+        { label: "Repair – storefront IGU replacement", text: `Insulated Glass Units (IGUs) at the ground floor storefront which were damaged / broken were replaced by the building. Located at [LOCATION]. See Photo #[N].` }
+      ],
+      "E.inspectionProcedures": [
+        { label: "QEWI critical examination", text: `Critical Examination performed by QEWI – Visual examination of the building façades was conducted from street level, the main roof, and setback roofs with the aid of high-powered binoculars. The critical examination was performed by {qewiName} of {firm} on {qewiDate}, and the associated photos are attached in the supporting documents section.` },
+        { label: "Close-up inspection summary", text: `The close-up inspections were performed on [DATES] and include the following:\n1. Continuous up-close examinations were performed at the [ELEVATIONS] elevations via [ACCESS METHOD] by [OPERATOR / RIGGER]. [N] physical examinations were performed in total.\n2. Visual examination of building façades was conducted from street level, main roof, and setback roofs with the aid of high-powered binoculars.` },
+        { label: "Not a cavity wall building", text: `The building is not a cavity wall construction building. The building is a [EXTERIOR WALL SYSTEM] building.` },
+        { label: "No current leaks", text: `Current Leaks: No active water infiltration was reported.` }
+      ],
+      "F.extentLocations": [
+        { label: "Close-up locations & 60 ft intervals", text: `Continuous up-close examinations were performed via [ACCESS METHOD] along the [ELEVATIONS] elevations in compliance with the FISP ordinance requiring physical examinations to be performed at intervals of not more than 60'-0" at each public right-of-way. Visual examination was performed from street level, main roof, and setback roofs. Refer to the location diagram of the close-up inspection in the Supporting Documents.` },
+        { label: "Cavity wall – one drop explanation", text: `The street façades consist of [EXTERIOR WALL SYSTEM], with the exception of an approximately [N] LF portion of the [ELEVATION] façade which contains masonry cavity wall. Based on this configuration, the masonry cavity wall system falls within one drop location. At this drop location, [N] cavity wall probes were performed.` }
+      ],
+      "G.conditions.description": [
+        { label: "Curtain wall – SAFE", text: `The glass and aluminum curtain wall façade along the [ELEVATIONS] elevations was observed to be in sound and stable condition. The curtain wall can be classified as "SAFE". See Photos #[N].` },
+        { label: "Aluminum clad façade – SAFE", text: `The aluminum clad façade along the north, west, south, and east elevations was observed in good condition. The aluminum clad façade can be classified as "SAFE".` },
+        { label: "Windows – SAFE", text: `Aluminum fixed and in-swing casement windows were observed in good condition. The window seals were observed to be in good condition. The windows can be classified as "SAFE".` },
+        { label: "Brick cavity wall – SAFE (ties verified)", text: `The brick masonry façades on the [ELEVATIONS] were observed in good condition. Cavity wall probes were performed on the [ELEVATION] elevation to verify spacing and condition of wall ties. Wall ties were observed to be spaced at 16" o.c. or less and in good condition. The brick masonry cavity wall can be classified as "SAFE". See Photo #[N].` },
+        { label: "Metal coping – SAFE", text: `The building has metal coping at the roof and at various curtain wall recesses and setbacks. The metal coping was observed to be in good condition and can be classified as "SAFE".` },
+        { label: "Concrete coping stone – SAFE", text: `Coping stones were found at the [LOCATION]. The coping stones were in good condition and can be classified as "SAFE". See Photo #[N].` },
+        { label: "Bulkhead – SAFE", text: `The main roof bulkhead is [MATERIAL] clad and appears to be in good condition. The bulkhead can be classified as "SAFE".` },
+        { label: "Parapets – SAFE", text: `The parapets are structurally sound and can be classified as "SAFE".` },
+        { label: "Maintenance item – sealant adhesion loss", text: `The following maintenance item was observed: silicone weather sealant voids and sealant adhesion loss were observed at the [LOCATION]. See Photo #[N].` }
+      ],
+      "G.appurtenances.condition": [
+        { label: "Appurtenance – Yes – SAFE", text: `Yes – SAFE. The existing [APPURTENANCE] was observed to be secure and in good condition and can be classified as "SAFE". See Photo #[N].` }
+      ],
+      "G.guardsRailings": [
+        { label: "1968 Building Code applies", text: `The building was built circa [YEAR], therefore the 1968 NYC Building Code applies. The handrails and guards were inspected in compliance with the FISP ordinance and DOB memo dated May 5, 2014, requirements (Section 2.0). The following Building Code Sections apply for code compliance.\n1968 NYC Building Code, §27-369 (f) Exterior Corridors: Exterior corridors shall be protected along their outer side by guards or parapets at least three feet six inches high. Openings in guards or parapets shall be of such dimensions as to prevent the passage of a five-inch dia. ball. Minimum guardrail height per the code is 42".` },
+        { label: "2008/2014 Building Code §1013 applies", text: `The building was built in [YEAR], therefore the [2008 / 2014] NYC Building Code applies. The handrails and guards were inspected in compliance with the FISP ordinance and DOB memo dated May 5, 2014, requirements (Section 2.0).\n§1013.2 Guards. Height: Required guards shall be not less than 42 inches high, measured vertically above the adjacent walking surfaces, adjacent fixed seating or the line connecting the leading edges of the treads.\n§1013.3 Opening Limitations: Required guards shall not have openings which allow passage of a sphere 4 inches in diameter from the walking surface to the required guard height. Exception 4. In areas that are not open to the public, guards shall not have openings which allow passage of a sphere 21 inches in diameter.` },
+        { label: "Guardrail measurement – SAFE", text: `[FLOOR / LOCATION] Railing: [RAILING TYPE]. No significant deterioration or displacement was observed. Railing height: [HEIGHT]". The guardrail is secure and structurally sound, code compliant, and can be classified as "SAFE". See Photo #[N].` },
+        { label: "Parapet measurement – SAFE", text: `The [MATERIAL] parapet at the [FLOOR / LOCATION] was measured at [HEIGHT]" in height. The parapet is structurally sound and can be classified as "SAFE". See Photo #[N].` }
+      ],
+      "H.cause": [
+        { label: "Sealant adhesion loss", text: `The silicone weather sealant adhesion loss observed is common for a building of this age and construction type and results from inadequate substrate preparation during initial installation and exposure to the elements.` }
+      ],
+      "H.additionalAnalysis": [
+        { label: "No SWARMP or UNSAFE conditions", text: `No SWARMP or UNSAFE conditions observed.` },
+        { label: "Sealant adhesion loss (maintenance)", text: `The silicone weather sealant adhesion loss conditions observed at the [LOCATIONS] are common for a building of this age and construction type and result from inadequate substrate preparation during initial installation and exposure to the elements.` }
+      ],
+      "I.workToDate": [
+        { label: "No repairs – new building", text: `No substantial repairs or maintenance have been performed since the building was constructed in [YEAR]. No reported water infiltration from the building's exterior envelope and roofs.` },
+        { label: "Restoration campaign completed", text: `The building has recently completed a façade restoration campaign to address Cycle [PRIOR CYCLE] SWARMP items which were repaired. No reported water infiltration from the building's exterior envelope and roofs.` }
+      ],
+      "I.maintenancePlan": [
+        { label: "Owner maintenance program", text: `The building Owner monitors and maintains the building by performing limited exterior restoration work. Where conditions are identified which are beyond the normal scope of their maintenance department, the Owner refers these conditions to an outside consultant.` }
+      ],
+      "J.priorConditions": [
+        { label: "No prior report (new building)", text: `There was no previously filed Local Law 11/98 Report since the building construction was completed in [YEAR]. The Cycle {cycle} FISP Report will be filed as "{status}".` },
+        { label: "Prior SAFE – none noted", text: `The previously filed Cycle [PRIOR CYCLE] FISP Report classified the building as "SAFE". No "UNSAFE" or "SWARMP" conditions were noted.` },
+        { label: "Prior SWARMP – all repaired", text: `FIRST FILING: The first filing for Local Law 11/98 Report was on [DATE] and was filed as [STATUS].\nSWARMP: The previously filed Cycle [PRIOR CYCLE] FISP Report filed on [PRIOR FILING DATE] classified the building as SWARMP.\nPrevious Report Cycle [PRIOR CYCLE] SWARMP Conditions:\nA. [CONDITION] – [LOCATION]: [REPAIR DESCRIPTION, PERMIT, SIGN-OFF].\nThe Cycle {cycle} FISP Report will be filed as "{status}".` }
+      ],
+      "J.permitsJobs": [
+        { label: "No active permits", text: `There are currently no active work permits or job numbers relating to façade repairs.` },
+        { label: "Permit details", text: `Work Permit # [PERMIT NUMBER] Tracking #: [TRACKING NUMBER] Permit Status: [STATUS] Permit Issued: [DATE] Permit Expiration Date: [DATE] Applicant / Contractor: [NAME]` }
+      ],
+      "J.violations": [
+        { label: "No open ECB façade violations", text: `There are currently no open ECB façade violations for the building.` }
+      ],
+      "K.swarmpRepairs": [
+        { label: "No recommendations", text: `No recommendations for repair. The building owner should continue routine maintenance of the building façades.` },
+        { label: "Sealant cut-out and replace (maintenance)", text: `[COMPONENT]: Silicone weather sealant exhibiting adhesion loss should be cut out and replaced with new sealant as part of exterior maintenance.` }
+      ],
+      "K.unsafeRepairs": [
+        { label: "No UNSAFE conditions", text: `No UNSAFE conditions were observed.` }
+      ],
+      "L.workPermits": [
+        { label: "No work permits required", text: `No work permits required.` }
+      ],
+      "N.classificationReason": [
+        { label: "Classification statement", text: `Based on our observations during the Critical Examination, the building is classified as "{status}".` }
+      ],
+      "N.priorCertification": [
+        { label: "No prior report", text: `There was no previously filed FISP report for this building; no prior SWARMP conditions require certification.` },
+        { label: "Prior SAFE", text: `The previous Cycle [PRIOR CYCLE] report was filed as "SAFE". There were no prior SWARMP conditions requiring repair.` },
+        { label: "Prior SWARMP corrected", text: `All conditions noted as SWARMP in the previous Cycle [PRIOR CYCLE] report have been corrected/repaired under DOB Permit # [PERMIT NUMBER]. No SWARMP condition remains at the same location across consecutive cycles.` }
+      ]
+    };
+  </script>
+
   <script>
     const STORAGE_KEY = "fisp-report-builder-draft-v1";
     const DRAFT_FILE_FORMAT = "fisp-report-builder-draft";
@@ -483,6 +636,7 @@
         id: "C", label: "C. Building Description", title: "Building Description",
         description: "Describe the building and the exterior wall assembly, including materials and relevant construction details.",
         fields: [
+          { id: "certificateOfOccupancy", label: "Certificate of occupancy", hint: "Filled by Look up building, or enter manually." },
           { id: "buildingDescription", label: "Building description", hint: "Include stories, approximate height, dimensions, year built, occupancy/use, and certificate of occupancy information if available.", rows: 5 },
           { id: "wallConstruction", label: "Exterior wall construction and materials", hint: "Describe wall type, backup, ties or attachments, cavity/insulation where known, and materials such as masonry, terra cotta, stone, metal, or concrete.", rows: 6 }
         ]
@@ -751,6 +905,59 @@
       }
     }
 
+    const TEMPLATE_TOKENS = {
+      address: { placeholder: "ADDRESS", value: () => draft.fields["A.address"] },
+      cycle: { placeholder: "CYCLE", value: () => draft.fields["identification.filingCycle"] },
+      firm: { placeholder: "FIRM", value: () => draft.fields["O.qewiFirm"] },
+      qewiName: { placeholder: "QEWI NAME", value: () => draft.fields["O.qewiName"] },
+      qewiDate: { placeholder: "QEWI INSPECTION DATE", value: () => formatLongDate(draft.fields["identification.examinationComplete"]) },
+      coNumber: { placeholder: "C of O NUMBER", value: () => draft.fields["C.certificateOfOccupancy"] },
+      status: { placeholder: "SAFE / SWARMP / UNSAFE", value: () => draft.fields["N.currentClassification"] || draft.fields["executive.buildingStatus"] }
+    };
+
+    function formatLongDate(isoDate) {
+      const [year, month, day] = String(isoDate || "").split("-").map(Number);
+      if (!year || !month || !day) return isoDate || "";
+      return new Date(year, month - 1, day).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+    }
+
+    function fillTemplate(text) {
+      return text.replace(/\{(\w+)\}/g, (match, name) => {
+        const token = TEMPLATE_TOKENS[name];
+        if (!token) return match;
+        const value = String(token.value() || "").trim();
+        return value || `[${token.placeholder}]`;
+      });
+    }
+
+    function renderStandardLanguagePicker(templateKey, control) {
+      const templates = STANDARD_LANGUAGE[templateKey];
+      if (!Array.isArray(templates) || templates.length === 0) return null;
+      const select = document.createElement("select");
+      select.className = "standard-language-select";
+      select.setAttribute("aria-label", "Insert standard language");
+      select.append(new Option("Insert standard language…", ""));
+      templates.forEach((template, index) => select.append(new Option(template.label, String(index))));
+      select.addEventListener("change", () => {
+        const template = templates[Number(select.value)];
+        select.value = "";
+        if (!template) return;
+        const existing = control.value.trimEnd();
+        const insertAt = existing ? existing.length + 2 : 0;
+        control.value = existing ? `${existing}\n\n${fillTemplate(template.text)}` : fillTemplate(template.text);
+        control.dispatchEvent(new Event("input", { bubbles: true }));
+        control.focus();
+        const placeholderStart = control.value.indexOf("[", insertAt);
+        const placeholderEnd = placeholderStart >= 0 ? control.value.indexOf("]", placeholderStart) : -1;
+        if (placeholderEnd > placeholderStart) control.setSelectionRange(placeholderStart, placeholderEnd + 1);
+        else control.setSelectionRange(control.value.length, control.value.length);
+      });
+      const bar = document.createElement("div");
+      bar.className = "standard-language-bar";
+      bar.append(select);
+      return bar;
+    }
+
     function setSaveStatus(message, isError = false) {
       elements.saveStatus.textContent = message;
       elements.saveStatus.style.color = isError ? "#9a3e28" : "";
@@ -819,6 +1026,16 @@
       elements.fields.replaceChildren();
       elements.complete.checked = Boolean(draft.completed[section.id]);
 
+      if (section.id === "A") {
+        const lookupButton = document.createElement("button");
+        lookupButton.type = "button";
+        lookupButton.className = "button primary";
+        lookupButton.textContent = "Look up building on NYC OpenData…";
+        lookupButton.style.marginBottom = "21px";
+        lookupButton.addEventListener("click", openBuildingLookup);
+        elements.fields.append(lookupButton);
+      }
+
       section.fields.forEach(field => {
         if (field.type === "repeatable") {
           elements.fields.append(renderRepeatableField(section, field));
@@ -886,6 +1103,8 @@
           draft.fields[fieldKey] = input.value;
           saveDraft();
         });
+        const picker = field.rows ? renderStandardLanguagePicker(fieldKey, input) : null;
+        if (picker) wrapper.append(picker);
         wrapper.append(input);
         elements.fields.append(wrapper);
       });
@@ -963,7 +1182,10 @@
         });
         const causeField = document.createElement("div");
         causeField.className = "field";
-        causeField.append(causeLabel, causeInput);
+        causeField.append(causeLabel);
+        const causePicker = renderStandardLanguagePicker("H.cause", causeInput);
+        if (causePicker) causeField.append(causePicker);
+        causeField.append(causeInput);
         card.append(causeField);
         list.append(card);
       });
@@ -1150,7 +1372,10 @@
           };
           control.addEventListener("input", saveEntry);
           control.addEventListener("change", saveEntry);
-          itemFieldWrapper.append(itemFieldLabel, control);
+          itemFieldWrapper.append(itemFieldLabel);
+          const itemPicker = itemField.rows ? renderStandardLanguagePicker(`${section.id}.${field.id}.${itemField.id}`, control) : null;
+          if (itemPicker) itemFieldWrapper.append(itemPicker);
+          itemFieldWrapper.append(control);
           grid.append(itemFieldWrapper);
         });
 
@@ -2226,6 +2451,20 @@ figcaption { display: block; margin-top: 5pt; font-size: 9pt; white-space: pre-w
       renderSection();
     });
     elements.mobileSelect.addEventListener("change", event => goToSection(Number(event.target.value)));
+
+    function openBuildingLookup() {
+      BuildingLookup.open({ bin: draft.fields["A.bin"] || "" });
+    }
+    BuildingLookup.init({
+      getCurrentValues: keys => Object.fromEntries(keys.map(key => [key, draft.fields[key] || ""])),
+      onApply: values => {
+        Object.assign(draft.fields, values);
+        saveDraft();
+        renderSection();
+        setSaveStatus("Building information filled from NYC OpenData.");
+      }
+    });
+    document.getElementById("lookup-button").addEventListener("click", openBuildingLookup);
 
     renderNavigation();
     renderSection();
