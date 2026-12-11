@@ -358,7 +358,7 @@
       </div>
     </div>
     <div class="top-actions">
-      <button class="button ghost" id="lookup-button" type="button">Look up building</button>
+      <button class="button ghost" id="lookup-button" type="button">Look up prior filings</button>
       <button class="button ghost" id="preview-button" type="button">Preview report</button>
       <button class="button primary" id="download-button" type="button">Download Markdown</button>
       <button class="button primary" id="word-button" type="button">Download Word document</button>
@@ -454,14 +454,15 @@
      *   {qewiDate} Critical examination completion date
      *   {status}   Building classification (Section N, else Executive Overview)
  *   {coNumber} Section C certificate of occupancy
+ *   {priorCycle} {priorStatus} {priorFilingDate} {priorFirm}  Section J prior filing (filled by Look up prior filings)
      * Anything else in [SQUARE BRACKETS] is a placeholder to fill in by hand.
      */
     const STANDARD_LANGUAGE = {
       "executive.summary": [
         { label: "Intro – inspection basis", text: `As requested by the client, {firm} performed the Cycle {cycle} inspection of {address}. The inspection was performed in accordance with the Administrative Code of the City of New York Title 28, Article 302 and 1 RCNY §103-04, Periodic Inspection of Exterior Walls and Appurtenances of Buildings, and the DOB Memo dated May 5, 2014, for "Handrail and Guard Assemblies" Inspection.` },
         { label: "Prior filing – none (new building)", text: `There was no previously filed Local Law 11/98 Report since the building construction was completed in [YEAR].` },
-        { label: "Prior filing – SAFE", text: `PREVIOUS FILING STATUS: The previously filed Cycle [PRIOR CYCLE] FISP Report classified the building as "SAFE".` },
-        { label: "Prior filing – SWARMP", text: `PREVIOUS FILING STATUS: The previously filed Cycle [PRIOR CYCLE] FISP Report, prepared by [PRIOR FIRM] and filed on [PRIOR FILING DATE], classified the building as "SWARMP".` },
+        { label: "Prior filing – SAFE", text: `PREVIOUS FILING STATUS: The previously filed Cycle {priorCycle} FISP Report classified the building as "SAFE".` },
+        { label: "Prior filing – full (cycle, firm, date, status)", text: `PREVIOUS FILING STATUS: The previously filed Cycle {priorCycle} FISP Report, prepared by {priorFirm} and filed on {priorFilingDate}, classified the building as "{priorStatus}".` },
         { label: "Finding – SAFE, owner informed", text: `SAFE: After our inspections on [INSPECTION DATES] at the above-mentioned property, no UNSAFE or SWARMP conditions were observed. The owner was informed that the current inspection would be filed as "SAFE".` },
         { label: "Building description paragraph", text: `Building Description: {address} is a [NUMBER]-story building located in [NEIGHBORHOOD] and is approximately [HEIGHT] feet high. The building was built circa [YEAR]. The exterior walls consist of [EXTERIOR WALL SYSTEM]. The certificate of occupancy is #{coNumber}. This is a [OCCUPANCY / USE] building. There are setbacks at [SETBACK FLOORS AND ELEVATIONS].` },
         { label: "Response to DOB plan examiner comment", text: `The DOB Plan Examiner rejected the report on [DATE] with the following comment: [EXAMINER COMMENT]\n\nResponse: [RESPONSE]` },
@@ -491,7 +492,7 @@
       "D.changesSincePrior": [
         { label: "No repairs – new building", text: `No substantial repairs or maintenance have been performed since the building was constructed in [YEAR].` },
         { label: "No repairs since prior cycle", text: `No repairs or revisions to the exterior enclosure were performed prior to the Cycle {cycle} inspection. No significant signs of building settlement were noted during our observations.` },
-        { label: "Repair campaign under permit", text: `A comprehensive façade repair campaign was performed by [CONTRACTOR] in [YEARS] to address SWARMP conditions noted in the Cycle [PRIOR CYCLE] FISP Report under DOB Permit # [PERMIT NUMBER]. Repairs included:` },
+        { label: "Repair campaign under permit", text: `A comprehensive façade repair campaign was performed by [CONTRACTOR] in [YEARS] to address SWARMP conditions noted in the Cycle {priorCycle} FISP Report under DOB Permit # [PERMIT NUMBER]. Repairs included:` },
         { label: "Repair – glass railing reset", text: `Deflected Glass Railing Resetting was performed by removing the deflected piece of glass railing. The glass railing was then reset in the existing shoe. Located at [LOCATION]. See Photo #[N].` },
         { label: "Repair – cracked concrete curb", text: `Cracked Concrete Curb Repair was performed by removing the cracked section of concrete at the curb. Formwork was built and new concrete was poured and reinforced with dowels. Located at [LOCATION]. See Photo #[N].` },
         { label: "Repair – delaminated gasket", text: `Delaminated Gasket Repair was performed by removing the delaminated gasket and cleaning out the joint. A new gasket was installed at the location of the delaminated gasket. Located at [LOCATION]. See Photo #[N].` },
@@ -539,15 +540,15 @@
       ],
       "I.workToDate": [
         { label: "No repairs – new building", text: `No substantial repairs or maintenance have been performed since the building was constructed in [YEAR]. No reported water infiltration from the building's exterior envelope and roofs.` },
-        { label: "Restoration campaign completed", text: `The building has recently completed a façade restoration campaign to address Cycle [PRIOR CYCLE] SWARMP items which were repaired. No reported water infiltration from the building's exterior envelope and roofs.` }
+        { label: "Restoration campaign completed", text: `The building has recently completed a façade restoration campaign to address Cycle {priorCycle} SWARMP items which were repaired. No reported water infiltration from the building's exterior envelope and roofs.` }
       ],
       "I.maintenancePlan": [
         { label: "Owner maintenance program", text: `The building Owner monitors and maintains the building by performing limited exterior restoration work. Where conditions are identified which are beyond the normal scope of their maintenance department, the Owner refers these conditions to an outside consultant.` }
       ],
       "J.priorConditions": [
         { label: "No prior report (new building)", text: `There was no previously filed Local Law 11/98 Report since the building construction was completed in [YEAR]. The Cycle {cycle} FISP Report will be filed as "{status}".` },
-        { label: "Prior SAFE – none noted", text: `The previously filed Cycle [PRIOR CYCLE] FISP Report classified the building as "SAFE". No "UNSAFE" or "SWARMP" conditions were noted.` },
-        { label: "Prior SWARMP – all repaired", text: `FIRST FILING: The first filing for Local Law 11/98 Report was on [DATE] and was filed as [STATUS].\nSWARMP: The previously filed Cycle [PRIOR CYCLE] FISP Report filed on [PRIOR FILING DATE] classified the building as SWARMP.\nPrevious Report Cycle [PRIOR CYCLE] SWARMP Conditions:\nA. [CONDITION] – [LOCATION]: [REPAIR DESCRIPTION, PERMIT, SIGN-OFF].\nThe Cycle {cycle} FISP Report will be filed as "{status}".` }
+        { label: "Prior SAFE – none noted", text: `The previously filed Cycle {priorCycle} FISP Report classified the building as "SAFE". No "UNSAFE" or "SWARMP" conditions were noted.` },
+        { label: "Prior SWARMP – all repaired", text: `FIRST FILING: The first filing for Local Law 11/98 Report was on [DATE] and was filed as [STATUS].\nSWARMP: The previously filed Cycle {priorCycle} FISP Report filed on {priorFilingDate} classified the building as SWARMP.\nPrevious Report Cycle {priorCycle} SWARMP Conditions:\nA. [CONDITION] – [LOCATION]: [REPAIR DESCRIPTION, PERMIT, SIGN-OFF].\nThe Cycle {cycle} FISP Report will be filed as "{status}".` }
       ],
       "J.permitsJobs": [
         { label: "No active permits", text: `There are currently no active work permits or job numbers relating to façade repairs.` },
@@ -571,8 +572,8 @@
       ],
       "N.priorCertification": [
         { label: "No prior report", text: `There was no previously filed FISP report for this building; no prior SWARMP conditions require certification.` },
-        { label: "Prior SAFE", text: `The previous Cycle [PRIOR CYCLE] report was filed as "SAFE". There were no prior SWARMP conditions requiring repair.` },
-        { label: "Prior SWARMP corrected", text: `All conditions noted as SWARMP in the previous Cycle [PRIOR CYCLE] report have been corrected/repaired under DOB Permit # [PERMIT NUMBER]. No SWARMP condition remains at the same location across consecutive cycles.` }
+        { label: "Prior SAFE", text: `The previous Cycle {priorCycle} report was filed as "SAFE". There were no prior SWARMP conditions requiring repair.` },
+        { label: "Prior SWARMP corrected", text: `All conditions noted as SWARMP in the previous Cycle {priorCycle} report have been corrected/repaired under DOB Permit # [PERMIT NUMBER]. No SWARMP condition remains at the same location across consecutive cycles.` }
       ]
     };
   </script>
@@ -636,7 +637,7 @@
         id: "C", label: "C. Building Description", title: "Building Description",
         description: "Describe the building and the exterior wall assembly, including materials and relevant construction details.",
         fields: [
-          { id: "certificateOfOccupancy", label: "Certificate of occupancy", hint: "Filled by Look up building, or enter manually." },
+          { id: "certificateOfOccupancy", label: "Certificate of occupancy", hint: "Certificate of occupancy number and issue date, if available." },
           { id: "buildingDescription", label: "Building description", hint: "Include stories, approximate height, dimensions, year built, occupancy/use, and certificate of occupancy information if available.", rows: 5 },
           { id: "wallConstruction", label: "Exterior wall construction and materials", hint: "Describe wall type, backup, ties or attachments, cavity/insulation where known, and materials such as masonry, terra cotta, stone, metal, or concrete.", rows: 6 }
         ]
@@ -732,6 +733,12 @@
         id: "J", label: "J. Previous Cycle Comparison", title: "Comparison with Previous Report Filing Cycle",
         description: "Account for previous conditions and façade-related work, permits, jobs, violations, and sign-offs.",
         fields: [
+          { id: "priorTr6", label: "Prior filing TR6 number", hint: "Filled by Look up prior filings, or enter manually." },
+          { id: "priorCycle", label: "Prior filing cycle / sub-cycle" },
+          { id: "priorStatus", label: "Prior filing status" },
+          { id: "priorFilingDate", label: "Prior filing date", type: "date" },
+          { id: "priorFirm", label: "Prior QEWI firm" },
+          { id: "priorQewi", label: "Prior QEWI and license" },
           { id: "priorConditions", label: "Comparison of prior conditions", hint: "For each prior condition, give location, prior and current status, and permit/job/sign-off details. Explain when no prior report exists.", rows: 7 },
           { id: "permitsJobs", label: "Work permit numbers, job numbers, status, and sign-off dates", rows: 5 },
           { id: "violations", label: "ECB façade violations", hint: "List relevant violations and current status, or state none are known.", rows: 4 }
@@ -911,6 +918,10 @@
       firm: { placeholder: "FIRM", value: () => draft.fields["O.qewiFirm"] },
       qewiName: { placeholder: "QEWI NAME", value: () => draft.fields["O.qewiName"] },
       qewiDate: { placeholder: "QEWI INSPECTION DATE", value: () => formatLongDate(draft.fields["identification.examinationComplete"]) },
+      priorCycle: { placeholder: "PRIOR CYCLE", value: () => draft.fields["J.priorCycle"] },
+      priorStatus: { placeholder: "PRIOR STATUS", value: () => draft.fields["J.priorStatus"] },
+      priorFilingDate: { placeholder: "PRIOR FILING DATE", value: () => formatLongDate(draft.fields["J.priorFilingDate"]) },
+      priorFirm: { placeholder: "PRIOR FIRM", value: () => draft.fields["J.priorFirm"] },
       coNumber: { placeholder: "C of O NUMBER", value: () => draft.fields["C.certificateOfOccupancy"] },
       status: { placeholder: "SAFE / SWARMP / UNSAFE", value: () => draft.fields["N.currentClassification"] || draft.fields["executive.buildingStatus"] }
     };
@@ -1030,7 +1041,7 @@
         const lookupButton = document.createElement("button");
         lookupButton.type = "button";
         lookupButton.className = "button primary";
-        lookupButton.textContent = "Look up building on NYC OpenData…";
+        lookupButton.textContent = "Look up prior FISP filings on NYC OpenData…";
         lookupButton.style.marginBottom = "21px";
         lookupButton.addEventListener("click", openBuildingLookup);
         elements.fields.append(lookupButton);
@@ -2457,11 +2468,19 @@ figcaption { display: block; margin-top: 5pt; font-size: 9pt; white-space: pre-w
     }
     BuildingLookup.init({
       getCurrentValues: keys => Object.fromEntries(keys.map(key => [key, draft.fields[key] || ""])),
-      onApply: values => {
+      fieldLabel: key => {
+        const [sectionId, fieldId] = key.split(".");
+        const section = sections.find(candidate => candidate.id === sectionId);
+        const field = section?.fields.find(candidate => candidate.id === fieldId);
+        if (!section || !field) return key;
+        const prefix = /^[A-Z]$/.test(section.id) ? `${section.id}. ` : `${section.label} – `;
+        return `${prefix}${field.label}`;
+      },
+      onApply: (values, filing) => {
         Object.assign(draft.fields, values);
         saveDraft();
         renderSection();
-        setSaveStatus("Building information filled from NYC OpenData.");
+        setSaveStatus(`Filled ${Object.keys(values).length} fields from prior filing ${filing.tr6_no || ""}.`.replace(" .", "."));
       }
     });
     document.getElementById("lookup-button").addEventListener("click", openBuildingLookup);
