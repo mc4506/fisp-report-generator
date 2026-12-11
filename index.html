@@ -440,6 +440,7 @@
   <article class="print-report" id="print-report" aria-hidden="true"></article>
 
   <script src="building-lookup.js"></script>
+  <script src="location-diagram.js"></script>
   <script>
     /*
      * STANDARD LANGUAGE LIBRARY
@@ -1039,14 +1040,24 @@
       elements.fields.replaceChildren();
       elements.complete.checked = Boolean(draft.completed[section.id]);
 
+      const sectionTools = [];
       if (section.id === "A") {
-        const lookupButton = document.createElement("button");
-        lookupButton.type = "button";
-        lookupButton.className = "button primary";
-        lookupButton.textContent = "Look up prior FISP filings on NYC OpenData…";
-        lookupButton.style.marginBottom = "21px";
-        lookupButton.addEventListener("click", openBuildingLookup);
-        elements.fields.append(lookupButton);
+        sectionTools.push(["Look up prior FISP filings on NYC OpenData…", openBuildingLookup]);
+        sectionTools.push(["Generate location diagram…", openLocationDiagram]);
+      }
+      if (section.id === "attachments") sectionTools.push(["Generate Attachment 1 location diagram…", openLocationDiagram]);
+      if (sectionTools.length) {
+        const toolbar = document.createElement("div");
+        toolbar.style.cssText = "display:flex;flex-wrap:wrap;gap:9px;margin-bottom:21px;";
+        sectionTools.forEach(([text, handler]) => {
+          const toolButton = document.createElement("button");
+          toolButton.type = "button";
+          toolButton.className = "button primary";
+          toolButton.textContent = text;
+          toolButton.addEventListener("click", handler);
+          toolbar.append(toolButton);
+        });
+        elements.fields.append(toolbar);
       }
 
       section.fields.forEach(field => {
@@ -2486,6 +2497,25 @@ figcaption { display: block; margin-top: 5pt; font-size: 9pt; white-space: pre-w
       }
     });
     document.getElementById("lookup-button").addEventListener("click", openBuildingLookup);
+
+    function openLocationDiagram() {
+      LocationDiagram.open();
+    }
+    LocationDiagram.init({
+      getContext: () => ({
+        bin: draft.fields["A.bin"] || "",
+        address: draft.fields["A.address"] || "",
+        blockLot: draft.fields["A.blockLot"] || "",
+        cycle: draft.fields["identification.filingCycle"] || "",
+        firm: draft.fields["O.qewiFirm"] || "",
+        qewiName: draft.fields["O.qewiName"] || ""
+      }),
+      onFillLocation: text => {
+        draft.fields["A.crossStreet"] = text;
+        saveDraft();
+        renderSection();
+      }
+    });
 
     renderNavigation();
     renderSection();
