@@ -71,6 +71,7 @@
       transition: background .15s, border-color .15s, transform .15s;
     }
     .button:hover { border-color: #9aada2; background: #f7faf7; }
+    a.button { display: inline-flex; align-items: center; text-decoration: none; }
     .button:active { transform: translateY(1px); }
     .button:disabled { cursor: not-allowed; opacity: .55; }
     .button.primary { background: #d7e9d9; border-color: #d7e9d9; color: #173d30; }
@@ -358,6 +359,7 @@
       </div>
     </div>
     <div class="top-actions">
+      <a class="button ghost" href="1_RCNY_103-04.pdf" target="_blank" rel="noopener" title="Open the 1 RCNY §103-04 rule (PDF) in a new tab">1 RCNY §103-04 (PDF)</a>
       <button class="button ghost" id="lookup-button" type="button">Look up prior filings</button>
       <button class="button ghost" id="preview-button" type="button">Preview report</button>
       <button class="button primary" id="download-button" type="button">Download Markdown</button>
