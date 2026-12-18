@@ -1,0 +1,30 @@
+{
+  "hosting": {
+    "site": "fisp-report-builder",
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      ".firebaserc",
+      ".firebase/**",
+      ".git/**",
+      ".gitignore",
+      "**/.*",
+      "**/.*/**",
+      "**/node_modules/**",
+      "Agent",
+      "LICENSE",
+      "README.md"
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(js|html)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      }
+    ]
+  }
+}
