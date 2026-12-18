@@ -361,6 +361,7 @@
     <div class="top-actions">
       <a class="button ghost" href="1_RCNY_103-04.pdf" target="_blank" rel="noopener" title="Open the 1 RCNY §103-04 rule (PDF) in a new tab">1 RCNY §103-04 (PDF)</a>
       <button class="button ghost" id="lookup-button" type="button">Look up prior filings</button>
+      <button class="button ghost" id="drive-button" type="button">Google Drive</button>
       <button class="button ghost" id="preview-button" type="button">Preview report</button>
       <button class="button primary" id="download-button" type="button">Download Markdown</button>
       <button class="button primary" id="word-button" type="button">Download Word document</button>
@@ -390,6 +391,7 @@
             <div class="progress-value" id="progress-value"></div>
           </div>
           <p class="save-status" id="save-status" aria-live="polite">Draft is saved on this device.</p>
+          <p class="save-status" id="drive-status" aria-live="polite" hidden></p>
           <div class="draft-file-actions">
             <button class="button" id="export-draft-button" type="button">Save draft file</button>
             <button class="button" id="import-draft-button" type="button">Load draft file</button>
@@ -441,6 +443,7 @@
 
   <script src="building-lookup.js"></script>
   <script src="location-diagram.js"></script>
+  <script src="drive-sync.js"></script>
   <script>
     /*
      * STANDARD LANGUAGE LIBRARY
@@ -858,61 +861,66 @@
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (!saved) return structuredClone(defaultDraft);
-        const parsed = JSON.parse(saved);
-        if (!parsed || typeof parsed !== "object" || typeof parsed.fields !== "object") {
-          throw new Error("The saved draft has an unexpected format.");
-        }
-        const fields = parsed.fields || {};
-        const lists = parsed.lists && typeof parsed.lists === "object" ? parsed.lists : {};
-        [
-          { key: "G.conditions", legacyKey: "description" },
-          { key: "G.appurtenances", legacyKey: "condition" }
-        ].forEach(({ key, legacyKey }) => {
-          const legacyValue = fields[key];
-          if (!Array.isArray(lists[key]) && typeof legacyValue === "string" && legacyValue.trim()) {
-            lists[key] = [{ classification: "", [legacyKey]: legacyValue }];
-            delete fields[key];
-          }
-        });
-        ["G.conditions", "G.appurtenances"].forEach(key => {
-          if (!Array.isArray(lists[key])) lists[key] = [];
-          lists[key].forEach(entry => {
-            if (!entry || typeof entry !== "object") throw new Error(`Saved ${key} entry is invalid.`);
-            if (!entry.key) entry.key = createEntryKey();
-          });
-        });
-        const photos = Array.isArray(parsed.photos) ? parsed.photos : [];
-        photos.forEach(photo => {
-          if (!photo || typeof photo !== "object") throw new Error("A saved photo record is invalid.");
-          if (!photo.key) photo.key = createEntryKey();
-          if (!Array.isArray(photo.linkedEntryKeys)) photo.linkedEntryKeys = [];
-        });
-        const legacyPhotoNotes = ["M.elevationPhotos", "M.conditionPhotos"]
-          .map(key => fields[key] ? fields[key].trim() : "")
-          .filter(Boolean);
-        if (legacyPhotoNotes.length) {
-          const supplementalKey = "M.supplementalPhotos";
-          const existingNotes = fields[supplementalKey] || "";
-          fields[supplementalKey] = [existingNotes, ...legacyPhotoNotes].filter(Boolean).join("\n\n");
-          delete fields["M.elevationPhotos"];
-          delete fields["M.conditionPhotos"];
-        }
-        if (typeof fields["H.causeAnalysis"] === "string" && fields["H.causeAnalysis"].trim()) {
-          fields["H.additionalAnalysis"] = [fields["H.additionalAnalysis"], fields["H.causeAnalysis"]].filter(Boolean).join("\n\n");
-          delete fields["H.causeAnalysis"];
-        }
-        return {
-          currentSection: Number.isInteger(parsed.currentSection) && parsed.currentSection >= 0 && parsed.currentSection < sections.length ? parsed.currentSection : 0,
-          fields,
-          lists,
-          photos,
-          causes: parsed.causes && typeof parsed.causes === "object" ? parsed.causes : {},
-          completed: parsed.completed || {}
-        };
+        return normalizeDraft(JSON.parse(saved));
       } catch (error) {
         window.setTimeout(() => setSaveStatus(`Could not load the saved draft: ${error.message}`), 0);
         return structuredClone(defaultDraft);
       }
+    }
+
+    // Validates and upgrades a parsed draft (from this browser or downloaded from Google Drive); throws if invalid.
+    function normalizeDraft(parsed) {
+      if (!parsed || typeof parsed !== "object" || typeof parsed.fields !== "object") {
+        throw new Error("The saved draft has an unexpected format.");
+      }
+      const fields = parsed.fields || {};
+      const lists = parsed.lists && typeof parsed.lists === "object" ? parsed.lists : {};
+      [
+        { key: "G.conditions", legacyKey: "description" },
+        { key: "G.appurtenances", legacyKey: "condition" }
+      ].forEach(({ key, legacyKey }) => {
+        const legacyValue = fields[key];
+        if (!Array.isArray(lists[key]) && typeof legacyValue === "string" && legacyValue.trim()) {
+          lists[key] = [{ classification: "", [legacyKey]: legacyValue }];
+          delete fields[key];
+        }
+      });
+      ["G.conditions", "G.appurtenances"].forEach(key => {
+        if (!Array.isArray(lists[key])) lists[key] = [];
+        lists[key].forEach(entry => {
+          if (!entry || typeof entry !== "object") throw new Error(`Saved ${key} entry is invalid.`);
+          if (!entry.key) entry.key = createEntryKey();
+        });
+      });
+      const photos = Array.isArray(parsed.photos) ? parsed.photos : [];
+      photos.forEach(photo => {
+        if (!photo || typeof photo !== "object") throw new Error("A saved photo record is invalid.");
+        if (!photo.key) photo.key = createEntryKey();
+        if (!Array.isArray(photo.linkedEntryKeys)) photo.linkedEntryKeys = [];
+      });
+      const legacyPhotoNotes = ["M.elevationPhotos", "M.conditionPhotos"]
+        .map(key => fields[key] ? fields[key].trim() : "")
+        .filter(Boolean);
+      if (legacyPhotoNotes.length) {
+        const supplementalKey = "M.supplementalPhotos";
+        const existingNotes = fields[supplementalKey] || "";
+        fields[supplementalKey] = [existingNotes, ...legacyPhotoNotes].filter(Boolean).join("\n\n");
+        delete fields["M.elevationPhotos"];
+        delete fields["M.conditionPhotos"];
+      }
+      if (typeof fields["H.causeAnalysis"] === "string" && fields["H.causeAnalysis"].trim()) {
+        fields["H.additionalAnalysis"] = [fields["H.additionalAnalysis"], fields["H.causeAnalysis"]].filter(Boolean).join("\n\n");
+        delete fields["H.causeAnalysis"];
+      }
+      return {
+        currentSection: Number.isInteger(parsed.currentSection) && parsed.currentSection >= 0 && parsed.currentSection < sections.length ? parsed.currentSection : 0,
+        fields,
+        lists,
+        photos,
+        causes: parsed.causes && typeof parsed.causes === "object" ? parsed.causes : {},
+        completed: parsed.completed || {},
+        drive: isObjectRecord(parsed.drive) && typeof parsed.drive.folderId === "string" ? parsed.drive : null
+      };
     }
 
     const TEMPLATE_TOKENS = {
@@ -977,13 +985,16 @@
       elements.saveStatus.style.color = isError ? "#9a3e28" : "";
     }
 
-    function saveDraft() {
+    // notifyDrive is false when the Drive sync itself updates the link, so syncing never retriggers itself.
+    function saveDraft(notifyDrive = true) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
-        setSaveStatus("Draft is saved on this device.");
+        if (notifyDrive) setSaveStatus("Draft is saved on this device.");
       } catch (error) {
         setSaveStatus(`Could not save draft: ${error.message}`, true);
+        return;
       }
+      if (notifyDrive && window.DriveSync) DriveSync.notifyChanged();
     }
 
     function renderNavigation() {
@@ -2324,6 +2335,7 @@ figcaption { display: block; margin-top: 5pt; font-size: 9pt; white-space: pre-w
       }
 
       const restoredDraft = structuredClone(source);
+      delete restoredDraft.drive;
       const photoBlobs = [];
       const seenPhotoKeys = new Set();
       restoredDraft.photos.forEach(photo => {
@@ -2356,7 +2368,7 @@ figcaption { display: block; margin-top: 5pt; font-size: 9pt; white-space: pre-w
           format: DRAFT_FILE_FORMAT,
           version: DRAFT_FILE_VERSION,
           savedAt: new Date().toISOString(),
-          draft,
+          draft: { ...draft, drive: undefined },
           photoFiles
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
@@ -2376,6 +2388,44 @@ figcaption { display: block; margin-top: 5pt; font-size: 9pt; white-space: pre-w
       }
     }
 
+    // Installs a restored draft (from a draft file or Google Drive) as the local draft. Returns a status message.
+    async function replaceLocalDraft(restoredDraft, photoBlobs, successMessage) {
+      const newPhotoKeys = new Set(restoredDraft.photos.map(photo => photo.key));
+      const previousPhotoKeys = draft.photos.map(photo => photo.key).filter(key => !newPhotoKeys.has(key));
+      await storePhotoBlobs(photoBlobs);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(restoredDraft));
+      } catch (error) {
+        try {
+          await deletePhotoBlobs(photoBlobs.map(photo => photo.key));
+        } catch (cleanupError) {
+          throw new Error(`Could not save the restored draft in this browser: ${error.message}. Temporary photo cleanup also failed: ${cleanupError.message}`);
+        }
+        throw new Error(`Could not save the restored draft in this browser: ${error.message}`);
+      }
+
+      photoObjectUrls.forEach(url => URL.revokeObjectURL(url));
+      photoObjectUrls.clear();
+      draft = restoredDraft;
+      photoStatusByCategory.clear();
+      renderNavigation();
+      renderSection();
+      setPhotoUploadStatus("");
+      photoRestorePromise = restoreSavedPhotos();
+      await photoRestorePromise;
+
+      const missingPhotos = draft.photos.filter(photo => !photoObjectUrls.has(photo.key)).map(photo => photo.name);
+      let status = missingPhotos.length
+        ? `Draft loaded, but these photos could not be restored: ${missingPhotos.join(", ")}.`
+        : successMessage;
+      try {
+        await deletePhotoBlobs(previousPhotoKeys);
+      } catch (error) {
+        status += ` Previous photo data could not be removed from browser storage: ${error.message}`;
+      }
+      return status;
+    }
+
     async function loadDraftFile(file) {
       if (!file) return;
       if (!window.confirm("Loading this draft file will replace the report currently saved in this browser. Continue?")) {
@@ -2385,38 +2435,7 @@ figcaption { display: block; margin-top: 5pt; font-size: 9pt; white-space: pre-w
       try {
         const payload = JSON.parse(await file.text());
         const { draft: restoredDraft, photoBlobs } = parseDraftFile(payload);
-        const previousPhotoKeys = draft.photos.map(photo => photo.key);
-        await storePhotoBlobs(photoBlobs);
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(restoredDraft));
-        } catch (error) {
-          try {
-            await deletePhotoBlobs(photoBlobs.map(photo => photo.key));
-          } catch (cleanupError) {
-            throw new Error(`Could not save the restored draft in this browser: ${error.message}. Temporary photo cleanup also failed: ${cleanupError.message}`);
-          }
-          throw new Error(`Could not save the restored draft in this browser: ${error.message}`);
-        }
-
-        photoObjectUrls.forEach(url => URL.revokeObjectURL(url));
-        photoObjectUrls.clear();
-        draft = restoredDraft;
-        photoStatusByCategory.clear();
-        renderNavigation();
-        renderSection();
-        setPhotoUploadStatus("");
-        photoRestorePromise = restoreSavedPhotos();
-        await photoRestorePromise;
-
-        const missingPhotos = draft.photos.filter(photo => !photoObjectUrls.has(photo.key)).map(photo => photo.name);
-        let status = missingPhotos.length
-          ? `Draft loaded, but these photos could not be restored: ${missingPhotos.join(", ")}.`
-          : "Draft file loaded and saved in this browser.";
-        try {
-          await deletePhotoBlobs(previousPhotoKeys);
-        } catch (error) {
-          status += ` Previous photo data could not be removed from browser storage: ${error.message}`;
-        }
+        const status = await replaceLocalDraft(restoredDraft, photoBlobs, "Draft file loaded and saved in this browser.");
         setSaveStatus(status, status.includes("could not"));
       } catch (error) {
         setSaveStatus(`Could not load draft file: ${error.message}`, true);
@@ -2452,8 +2471,7 @@ figcaption { display: block; margin-top: 5pt; font-size: 9pt; white-space: pre-w
       input.value = "";
       loadDraftFile(file);
     });
-    document.getElementById("clear-draft-button").addEventListener("click", async () => {
-      if (!window.confirm("Clear all saved report content from this browser? This cannot be undone.")) return;
+    async function clearLocalDraft() {
       let photoStorageError = "";
       try {
         await deletePhotoBlobs(draft.photos.map(photo => photo.key));
@@ -2473,6 +2491,11 @@ figcaption { display: block; margin-top: 5pt; font-size: 9pt; white-space: pre-w
       setPhotoUploadStatus("");
       renderNavigation();
       renderSection();
+    }
+    document.getElementById("clear-draft-button").addEventListener("click", async () => {
+      const driveNote = draft.drive?.folderId ? " The copy in Google Drive is kept." : "";
+      if (!window.confirm(`Clear all saved report content from this browser? This cannot be undone.${driveNote}`)) return;
+      await clearLocalDraft();
     });
     elements.mobileSelect.addEventListener("change", event => goToSection(Number(event.target.value)));
 
@@ -2497,6 +2520,37 @@ figcaption { display: block; margin-top: 5pt; font-size: 9pt; white-space: pre-w
       }
     });
     document.getElementById("lookup-button").addEventListener("click", openBuildingLookup);
+
+    // Google Drive storage. The OAuth client ID is public by design; access is limited to files this app creates.
+    const GOOGLE_CLIENT_ID = "528960455684-iechd5silrpdhcahtklcliqg9ror3ama.apps.googleusercontent.com";
+    DriveSync.init({
+      clientId: GOOGLE_CLIENT_ID,
+      statusElement: document.getElementById("drive-status"),
+      getDraft: () => draft,
+      reportTitle: () => {
+        const street = (draft.fields["A.address"] || "").split(",")[0].trim();
+        const cycle = (draft.fields["identification.filingCycle"] || "").trim();
+        return `${street || "Untitled report"}${cycle ? ` – Cycle ${cycle}` : ""}`;
+      },
+      hasContent: () => draft.photos.length > 0
+        || Object.values(draft.fields).some(value => String(value || "").trim())
+        || Object.values(draft.lists).some(entries => Array.isArray(entries) && entries.length > 0),
+      saveLocal: () => saveDraft(false),
+      readPhoto: key => readPhotoBlob(key),
+      replaceDraft: async (remoteDraft, photoBlobs, link) => {
+        const restored = normalizeDraft(remoteDraft);
+        restored.drive = link;
+        return replaceLocalDraft(restored, photoBlobs, "Report opened from Google Drive.");
+      },
+      newReport: clearLocalDraft
+    });
+    document.getElementById("drive-button").addEventListener("click", () => DriveSync.open());
+    window.addEventListener("beforeunload", event => {
+      if (DriveSync.hasPendingChanges()) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    });
 
     function openLocationDiagram() {
       LocationDiagram.open();
