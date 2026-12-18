@@ -152,8 +152,28 @@
     return `${cycle + 1}${control.slice(String(cycle).length)}`;
   }
 
+  // The dataset has two statuses per filing. filing_status is what was filed (e.g. UNSAFE on a Cycle 8A initial
+  // report). current_status is what DOB NOW lists today, which changes when a later amended filing corrects the
+  // condition (that same 8A report now reads SAFE). Prior-cycle comparisons must use the status as filed.
   function filingStatus(filing) {
-    return clean(filing.current_status || filing.filing_status);
+    return clean(filing.filing_status || filing.current_status);
+  }
+
+  // The status DOB NOW lists today when it differs from the status as filed; otherwise "".
+  function statusNow(filing) {
+    const filed = filingStatus(filing);
+    const now = clean(filing.current_status);
+    if (!now || !filed || /no report filed/i.test(filed)) return "";
+    return now.toUpperCase() === filed.toUpperCase() ? "" : now;
+  }
+
+  const filedOn = row => isoDate(row.filing_date || row.submitted_on);
+
+  // Filings with a filing date first (newest first); auto-generated "No Report Filed" placeholders last.
+  function sortFilings(rows) {
+    const dated = rows.filter(row => filedOn(row));
+    const undated = rows.filter(row => !filedOn(row));
+    return [...dated.sort((a, b) => filedOn(b).localeCompare(filedOn(a))), ...undated];
   }
 
   function formatAddress(filing) {
@@ -163,7 +183,8 @@
   function historyLine(filing) {
     const parts = [`Cycle ${subCycleLabel(filing)}`, filing.filing_type && clean(filing.filing_type), filingStatus(filing)].filter(Boolean);
     const filed = displayDate(filing.filing_date || filing.submitted_on);
-    return `${parts.join(" – ")}${filed ? `, filed ${filed}` : ""} (${clean(filing.tr6_no)})`;
+    const now = statusNow(filing);
+    return `${parts.join(" – ")}${filed ? `, filed ${filed}` : ""}${now ? `; DOB NOW now lists ${now}` : ""} (${clean(filing.tr6_no)})`;
   }
 
   function priorConditionsText(filing, history) {
@@ -175,10 +196,14 @@
     const lines = [
       `The previously filed Cycle ${subCycleLabel(filing)} FISP Report (${clean(filing.tr6_no)})${preparedBy ? `, prepared by ${preparedBy},` : ""}${filed ? ` was filed on ${filed} and` : ""} classified the building as "${status}".`
     ];
-    const filedOn = row => isoDate(row.filing_date || row.submitted_on);
-    const sameBuilding = history.filter(row => row.bin === filing.bin && filedOn(row) <= filedOn(filing));
+    const now = statusNow(filing);
+    if (now) lines.push(`DOB NOW currently lists the status of this filing as "${now}" (see the filing history below for the later filing).`);
+    // Filings of this building up to the chosen one, plus any later filings in the same cycle (e.g. an amended report).
+    const sameBuilding = history.filter(row => row.bin === filing.bin && filedOn(row)
+      && (filedOn(row) <= filedOn(filing) || row.control_no === filing.control_no));
     if (sameBuilding.length > 1) {
-      lines.push("", "Filing history (NYC DOB NOW):", ...sameBuilding.slice().reverse().map(row => `- ${historyLine(row)}`));
+      sameBuilding.sort((a, b) => filedOn(a).localeCompare(filedOn(b)));
+      lines.push("", "Filing history (NYC DOB NOW):", ...sameBuilding.map(row => `- ${historyLine(row)}`));
     }
     return lines.join("\n");
   }
@@ -399,7 +424,7 @@
     setStatus("Searching NYC OpenData…");
     try {
       const { rows, api } = await runQuery(buildQuery(criteria));
-      lastResults = rows;
+      lastResults = sortFilings(rows);
       if (rows.length === 0) {
         setStatus("No facade compliance filings found for this building in DOB NOW.");
       } else {
@@ -407,7 +432,7 @@
         const capped = rows.length >= RESULT_LIMIT ? ` (showing the first ${RESULT_LIMIT})` : "";
         setStatus(`${rows.length} filing${rows.length === 1 ? "" : "s"}${buildings > 1 ? ` across ${buildings} buildings` : ""} found via ${api}${capped}, newest first. Choose the prior filing for this report.`);
       }
-      renderResults(rows);
+      renderResults(lastResults);
     } catch (error) {
       setStatus(`Search failed: ${error.message}`, true);
     } finally {
@@ -430,6 +455,8 @@
         ["Filing type", filing.filing_type],
         ["Filed", displayDate(filing.filing_date || filing.submitted_on)],
         ["Field inspection completed", displayDate(filing.field_inspection_completed_date)],
+        ["Status as filed", filingStatus(filing)],
+        ["Status now in DOB NOW", statusNow(filing)],
         ["Prior status", filing.prior_status],
         ["Prior cycle filed", displayDate(filing.prior_cycle_filing_date)],
         ["QEWI", [personName(filing.qewi_name), clean(filing.qewi_nys_lic_no)].filter(Boolean).join(", ")],
@@ -446,7 +473,7 @@
         element("div", { className: "bl-card-head" }, [
           element("div", {}, [
             element("h3", {}, [`Cycle ${subCycleLabel(filing)}`, ...(status ? [statusBadge(status)] : [])]),
-            element("p", { className: "bl-card-sub", text: clean(filing.tr6_no) })
+            element("p", { className: "bl-card-sub", text: `${clean(filing.tr6_no)}${statusNow(filing) ? ` · status as filed; DOB NOW now lists ${statusNow(filing)}` : ""}` })
           ]),
           useButton
         ]),
@@ -534,6 +561,9 @@
     },
     // Exposed for testing.
     _buildQuery: buildQuery,
-    _filingToValues: filingToValues
+    _filingToValues: filingToValues,
+    _filingStatus: filingStatus,
+    _statusNow: statusNow,
+    _sortFilings: sortFilings
   };
 })();
